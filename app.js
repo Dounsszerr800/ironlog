@@ -4,6 +4,22 @@ import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 
 const STORAGE_KEY = 'ironlog-data-v1';
 const MUSCLES = ['Pectoraux', 'Deltoïdes', 'Coiffe des rotateurs', 'Trapèzes', 'Grands dorsaux', 'Rhomboïdes', 'Grand rond', 'Dentelé antérieur', 'Biceps', 'Triceps', 'Avant-bras', 'Mains', 'Abdominaux', 'Obliques', 'Lombaires', 'Érecteurs du rachis', 'Fessiers', 'Quadriceps', 'Adducteurs', 'Ischio-jambiers', 'Mollets', 'Tibial antérieur', 'Fibulaires', 'Pieds'];
+const MUSCLE_VIEW_GROUPS = [
+  { key: 'Biceps', label: 'Biceps', sources: ['Biceps'] },
+  { key: 'Triceps', label: 'Triceps', sources: ['Triceps'] },
+  { key: 'Trapèzes', label: 'Trapèzes', sources: ['Trapèzes'] },
+  { key: 'Grands dorsaux', label: 'Grands dorsaux', sources: ['Grands dorsaux'] },
+  { key: 'Ischio-jambiers', label: 'Ischio-jambiers', sources: ['Ischio-jambiers'] },
+  { key: 'Quadriceps', label: 'Quadriceps', sources: ['Quadriceps'] },
+  { key: 'Mollets', label: 'Mollets', sources: ['Mollets'] },
+  { key: 'Épaules', label: 'Épaules', sources: ['Deltoïdes'] },
+  { key: 'Abdos', label: 'Abdominaux', sources: ['Abdominaux', 'Obliques'] },
+  { key: 'Pectoraux', label: 'Pectoraux', sources: ['Pectoraux'] },
+  { key: 'Avant-bras', label: 'Avant-bras', sources: ['Avant-bras'] }
+];
+const MUSCLE_VIEW_GROUP_BY_SOURCE = new Map(MUSCLE_VIEW_GROUPS.flatMap((group) => group.sources.map((source) => [source, group.key])));
+const MUSCLE_VIEW_GROUP_BY_KEY = new Map(MUSCLE_VIEW_GROUPS.map((group) => [group.key, group]));
+const NON_SELECTABLE_MUSCLE_COLOR = '#d93642';
 const LEGACY_MUSCLE_ALIASES = {
   'Dos': ['Grands dorsaux', 'Trapèzes', 'Rhomboïdes', 'Érecteurs du rachis'],
   'Épaules': ['Deltoïdes', 'Coiffe des rotateurs']
@@ -284,6 +300,17 @@ function anatomyMuscleIdentity(meta, node) {
     side: rawSide
   };
 }
+function selectableAnatomyGroup(trackingGroup) {
+  return trackingGroup ? (MUSCLE_VIEW_GROUP_BY_SOURCE.get(trackingGroup) || null) : null;
+}
+function muscleViewerValue(groupKey) {
+  const group = MUSCLE_VIEW_GROUP_BY_KEY.get(groupKey);
+  if (!group) return 0;
+  return group.sources.reduce((total, source) => total + (currentWeekMuscleStats[source] || 0), 0);
+}
+function muscleViewerGroupStatus(groupKey) {
+  return muscleStatus(muscleViewerValue(groupKey));
+}
 function updateMuscleDetail(muscle, entityKey = null) {
   selectedMuscle = muscle || null;
   selectedAnatomicalStructure = entityKey;
@@ -291,36 +318,38 @@ function updateMuscleDetail(muscle, entityKey = null) {
   if (!host) return;
   const entity = entityKey ? anatomyMuscleEntities.get(entityKey) : null;
   const trackedMuscle = muscle || entity?.trackingGroup || null;
-  const value = trackedMuscle ? (currentWeekMuscleStats[trackedMuscle] || 0) : 0;
-  const status = muscleStatus(value);
+  const value = trackedMuscle ? muscleViewerValue(trackedMuscle) : 0;
+  const status = trackedMuscle ? muscleViewerGroupStatus(trackedMuscle) : muscleStatus(0);
   if (!entity) {
-    host.innerHTML = `<div class="muscle-detail-empty"><div class="eyebrow">SÉLECTION ANATOMIQUE</div><h2>Touche un muscle sur le modèle</h2><p>Un clic sélectionne le muscle complet. Les parties gauche et droite, ainsi que les morceaux techniques d'un même muscle, sont réunis sous une seule sélection.</p></div>`;
+    host.innerHTML = `<div class="muscle-detail-empty"><div class="eyebrow">SÉLECTION ANATOMIQUE</div><h2>Touche l'un des 11 groupes</h2><p>Seuls les groupes listés sont sélectionnables. Les autres muscles restent visibles en rouge et ne réagissent pas au toucher.</p></div>`;
   } else {
-    const sideText = entity.sides.has('left') && entity.sides.has('right') ? 'Côté gauche et droit' : entity.sides.has('left') ? 'Côté gauche' : entity.sides.has('right') ? 'Côté droit' : 'Muscle médian';
-    const trackingText = trackedMuscle ? `Suivi via : ${trackedMuscle}` : 'Pas encore relié à un exercice de ta bibliothèque';
-    host.innerHTML = `<div class="muscle-detail-head"><div><div class="eyebrow">MUSCLE SÉLECTIONNÉ</div><h2>${esc(entity.label)}</h2><p class="muscle-structure-name">${esc(sideText)} · ${esc(trackingText)}</p></div><span class="muscle-status-pill" style="--muscle-status:${status.color}"><i></i>${status.label}</span></div><div class="muscle-detail-stats"><div><strong>${Number.isInteger(value) ? value : value.toFixed(1)}</strong><span>Séries équivalentes cette semaine</span></div><div><strong>${value > 0 ? 'Oui' : 'Non'}</strong><span>Sollicité depuis lundi</span></div></div><p class="muted muscle-detail-note">Une sélection représente un muscle anatomique complet, même si le modèle contient plusieurs surfaces pour ce muscle. Le calcul du volume utilise le groupe d'exercices associé.</p>`;
+    const group = MUSCLE_VIEW_GROUP_BY_KEY.get(trackedMuscle);
+    const sourceText = group?.sources.join(' + ') || trackedMuscle;
+    host.innerHTML = `<div class="muscle-detail-head"><div><div class="eyebrow">GROUPE SÉLECTIONNÉ</div><h2>${esc(entity.label)}</h2><p class="muscle-structure-name">Côtés gauche et droit réunis · ${esc(sourceText)}</p></div><span class="muscle-status-pill" style="--muscle-status:${status.color}"><i></i>${status.label}</span></div><div class="muscle-detail-stats"><div><strong>${Number.isInteger(value) ? value : value.toFixed(1)}</strong><span>Séries équivalentes cette semaine</span></div><div><strong>${value > 0 ? 'Oui' : 'Non'}</strong><span>Sollicité depuis lundi</span></div></div><p class="muted muscle-detail-note">Une seule sélection regroupe toutes les portions anatomiques et les deux côtés du groupe. Les muscles non suivis restent rouges et ne sont pas cliquables.</p>`;
   }
   muscleViewerRefresh?.();
 }
+
 function renderMuscles() {
   currentWeekMuscleStats = effectiveMuscleStats(getWeekSessions());
-  muscleViewerStatus = Object.fromEntries(MUSCLES.map((muscle) => [muscle, muscleStatus(currentWeekMuscleStats[muscle] || 0)]));
-  const worked = Object.entries(currentWeekMuscleStats).filter(([, value]) => value > 0).length;
-  return `<div class="eyebrow">ANALYSE CORPORELLE</div><h1>Carte musculaire</h1><p class="page-subtitle">Un seul corps anatomique en 3D, à faire tourner à 360°. Chaque muscle se sélectionne individuellement en un clic.</p>
-    <div class="stats-grid muscle-summary-grid"><div class="stat-card"><div class="stat-label">Groupes sollicités</div><div class="stat-value">${worked}</div><div class="stat-foot">Cette semaine</div></div><div class="stat-card"><div class="stat-label">Groupes suivis</div><div class="stat-value">${MUSCLES.length}</div><div class="stat-foot">Dans ton suivi</div></div></div>
-    <div class="muscle-legend"><span><i class="legend-dot rest"></i>Au repos</span><span><i class="legend-dot moderate"></i>Sollicité</span><span><i class="legend-dot high"></i>Bien travaillé</span></div>
+  muscleViewerStatus = Object.fromEntries(MUSCLE_VIEW_GROUPS.map((group) => [group.key, muscleViewerGroupStatus(group.key)]));
+  const worked = MUSCLE_VIEW_GROUPS.filter((group) => muscleViewerValue(group.key) > 0).length;
+  return `<div class="eyebrow">ANALYSE CORPORELLE</div><h1>Carte musculaire</h1><p class="page-subtitle">11 groupes sélectionnables. Les autres muscles restent visibles en rouge, sans interaction.</p>
+    <div class="stats-grid muscle-summary-grid"><div class="stat-card"><div class="stat-label">Groupes sollicités</div><div class="stat-value">${worked}</div><div class="stat-foot">Cette semaine</div></div><div class="stat-card"><div class="stat-label">Groupes cliquables</div><div class="stat-value">${MUSCLE_VIEW_GROUPS.length}</div><div class="stat-foot">Sur le modèle 3D</div></div></div>
+    <div class="muscle-legend"><span><i class="legend-dot rest"></i>Pas travaillé</span><span><i class="legend-dot moderate"></i>Sollicité</span><span><i class="legend-dot high"></i>Bien travaillé / non cliquable</span></div>
     <section class="muscle-model-card">
-      <div class="muscle-model-head"><div><strong>Modèle anatomique 3D</strong><small>Rotation libre à 360° · sélection muscle par muscle</small></div><button class="muscle-reset" id="muscleReset" type="button" aria-label="Réinitialiser la rotation">↺ <span>Recentrer</span></button></div>
+      <div class="muscle-model-head"><div><strong>Modèle anatomique 3D</strong><small>Rotation libre à 360° · 11 groupes tactiles</small></div><button class="muscle-reset" id="muscleReset" type="button" aria-label="Réinitialiser la rotation">↺ <span>Recentrer</span></button></div>
       <div class="muscle-layer-switch" role="group" aria-label="Couche anatomique">
         <button type="button" data-muscle-layer="superficial muscles" aria-pressed="true">Superficiels</button>
         <button type="button" data-muscle-layer="deep muscles" aria-pressed="false">Profonds</button>
       </div>
-      <div id="muscleViewer" class="muscle-viewer" aria-label="Modèle 3D anatomique à faire tourner et sélectionner muscle par muscle"><div class="muscle-viewer-loading">Chargement du modèle anatomique…</div></div>
-      <div class="muscle-viewer-foot"><span id="muscleOrientation">VUE AVANT</span><span>Glisse pour tourner · touche un muscle</span></div>
+      <div id="muscleViewer" class="muscle-viewer" aria-label="Modèle 3D anatomique : seuls onze groupes musculaires sont sélectionnables"><div class="muscle-viewer-loading">Chargement du modèle anatomique…</div></div>
+      <div class="muscle-viewer-foot"><span id="muscleOrientation">VUE AVANT</span><span>Glisse pour tourner · touche un groupe autorisé</span></div>
     </section>
     <section id="muscleDetail" class="muscle-detail-card" aria-live="polite"></section>
-    <div class="notice" style="margin-top:13px">Vert : aucun travail enregistré · orange : travail modéré · rouge : volume plus important. Passe sur « Profonds » pour sélectionner les muscles situés sous les muscles superficiels. Le modèle est une représentation anatomique pédagogique, pas un outil médical.</div>`;
+    <div class="notice" style="margin-top:13px">Groupes cliquables : biceps, triceps, trapèzes, grands dorsaux, ischio-jambiers, quadriceps, mollets, épaules, abdos, pectoraux et avant-bras. Tous les autres muscles restent rouges et ne peuvent pas être sélectionnés. Les couleurs vert, orange et rouge des 11 groupes suivent tes séances enregistrées.</div>`;
 }
+
 function anatomyGroupFromName(rawName) {
   const name = String(rawName || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, ' ')
     .replace(/[_-]+/g, ' ').replace(/\s+/g, ' ').trim();
@@ -434,15 +463,18 @@ function initMuscleViewer() {
 
   function refreshColors() {
     muscleMeshes.forEach((mesh) => {
-      const trackedMuscle = mesh.userData.ironlogMuscle || null;
-      const status = trackedMuscle ? (muscleViewerStatus[trackedMuscle] || muscleStatus(0)) : muscleStatus(0);
-      const color = new THREE.Color(status.color);
-      const selected = Boolean(selectedAnatomicalStructure) && mesh.userData.ironlogMuscleKey === selectedAnatomicalStructure;
+      const selectable = Boolean(mesh.userData.ironlogSelectable);
+      const trackedMuscle = selectable ? mesh.userData.ironlogMuscle : null;
+      const statusColor = selectable
+        ? (muscleViewerStatus[trackedMuscle]?.color || muscleStatus(0).color)
+        : NON_SELECTABLE_MUSCLE_COLOR;
+      const color = new THREE.Color(statusColor);
+      const selected = selectable && Boolean(selectedAnatomicalStructure) && mesh.userData.ironlogMuscleKey === selectedAnatomicalStructure;
       if (selected) color.lerp(new THREE.Color('#ffffff'), 0.2);
       if (mesh.material) {
         mesh.material.color.copy(color);
-        mesh.material.emissive.set(status.color);
-        mesh.material.emissiveIntensity = selected ? 0.16 : 0.025;
+        mesh.material.emissive.set(statusColor);
+        mesh.material.emissiveIntensity = selected ? 0.16 : (selectable ? 0.025 : 0.035);
       }
     });
   }
@@ -474,8 +506,11 @@ function initMuscleViewer() {
     // Only visible surfaces participate: hidden layers cannot steal the tap from the muscle in front.
     const visibleMeshes = anatomyMeshes.filter((mesh) => mesh.visible);
     const hit = raycaster.intersectObjects(visibleMeshes, false)[0];
-    if (hit?.object.userData.ironlogMuscleKey) {
+    if (hit?.object.userData.ironlogSelectable && hit.object.userData.ironlogMuscleKey) {
       updateMuscleDetail(hit.object.userData.ironlogMuscle || null, hit.object.userData.ironlogMuscleKey);
+    } else if (hit) {
+      // A red, non-selectable muscle must never inherit a previous selectable group's state.
+      updateMuscleDetail(null, null);
     }
   }
 
@@ -600,23 +635,28 @@ function initMuscleViewer() {
         } else if (layer.includes('muscle')) {
           const identity = anatomyMuscleIdentity(meta, node);
           const structureName = String(meta.name || node.name || identity.rawName);
-          const trackedMuscle = anatomyGroupFromName(`${meta.group || ''} ${structureName} ${node.name || ''}`);
+          const sourceMuscle = anatomyGroupFromName(`${meta.group || ''} ${structureName} ${node.name || ''}`);
+          const selectableGroup = selectableAnatomyGroup(sourceMuscle);
+          const selectionKey = selectableGroup ? `ironlog-group:${selectableGroup}` : null;
           node.visible = layer === activeLayer;
-          node.userData.ironlogMuscle = trackedMuscle;
-          node.userData.ironlogMuscleKey = identity.key;
-          node.userData.ironlogMuscleLabel = identity.label;
+          node.userData.ironlogMuscle = selectableGroup;
+          node.userData.ironlogMuscleKey = selectionKey;
+          node.userData.ironlogMuscleLabel = selectableGroup ? MUSCLE_VIEW_GROUP_BY_KEY.get(selectableGroup).label : identity.label;
+          node.userData.ironlogSelectable = Boolean(selectableGroup);
+          node.userData.ironlogSourceMuscle = sourceMuscle;
           node.userData.ironlogLayer = layer;
           anatomyMeshes.push(node);
 
-          let entity = anatomyMuscleEntities.get(identity.key);
-          if (!entity) {
-            entity = { key: identity.key, label: identity.label, rawName: identity.rawName, trackingGroup: trackedMuscle, meshes: [], sides: new Set(), layers: new Set() };
-            anatomyMuscleEntities.set(identity.key, entity);
+          if (selectableGroup) {
+            let entity = anatomyMuscleEntities.get(selectionKey);
+            if (!entity) {
+              entity = { key: selectionKey, label: MUSCLE_VIEW_GROUP_BY_KEY.get(selectableGroup).label, rawName: selectableGroup, trackingGroup: selectableGroup, meshes: [], sides: new Set(), layers: new Set() };
+              anatomyMuscleEntities.set(selectionKey, entity);
+            }
+            entity.meshes.push(node);
+            entity.layers.add(layer);
+            if (identity.side) entity.sides.add(identity.side);
           }
-          if (!entity.trackingGroup && trackedMuscle) entity.trackingGroup = trackedMuscle;
-          entity.meshes.push(node);
-          entity.layers.add(layer);
-          if (identity.side) entity.sides.add(identity.side);
 
           const colorAttribute = node.geometry?.getAttribute('color');
           // Desaturate the source vertex colours once so the weekly status colour remains clear,
@@ -634,14 +674,16 @@ function initMuscleViewer() {
             node.geometry.userData.ironlogStatusMap = true;
           }
 
-          const status = trackedMuscle ? (muscleViewerStatus[trackedMuscle] || muscleStatus(0)) : muscleStatus(0);
+          const initialColor = selectableGroup
+            ? (muscleViewerStatus[selectableGroup]?.color || muscleStatus(0).color)
+            : NON_SELECTABLE_MUSCLE_COLOR;
           node.material = new THREE.MeshStandardMaterial({
-            color: status.color,
+            color: initialColor,
             roughness: 0.78,
             metalness: 0.0,
             vertexColors: Boolean(colorAttribute),
-            emissive: status.color,
-            emissiveIntensity: 0.025
+            emissive: initialColor,
+            emissiveIntensity: selectableGroup ? 0.025 : 0.035
           });
           muscleMeshes.push(node);
         } else {
