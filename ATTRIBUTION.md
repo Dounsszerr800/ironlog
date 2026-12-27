@@ -1,0 +1,16 @@
+# Attribution du modèle anatomique 3D
+
+Le modèle anatomique utilisé dans l’onglet « Muscles » est :
+
+**Écorché** — https://github.com/Charleeh/ecorche
+
+Licence du modèle : **Creative Commons Attribution-ShareAlike 4.0 International (CC BY-SA 4.0)**.
+
+Crédit demandé par le projet source :
+
+> Écorché (github.com/Charleeh/ecorche), CC BY-SA 4.0. Based on BodyParts3D, © The Database Center for Life Science, CC BY 4.0, and Z-Anatomy by Gauthier Kervyn, CC BY-SA 4.0.
+
+Le modèle est chargé depuis le CDN jsDelivr à l’adresse :
+`https://cdn.jsdelivr.net/gh/Charleeh/ecorche@main/model/ecorche.meshopt.glb`
+
+Le code de l’application reste distinct du modèle. Toute redistribution d’une version modifiée du modèle doit respecter la licence CC BY-SA 4.0.

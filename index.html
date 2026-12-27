@@ -39,7 +39,9 @@
 
   <div id="modalRoot"></div>
   <input id="importFile" type="file" accept="application/json,.json" hidden>
-  <script src="https://cdn.jsdelivr.net/npm/three@0.160.1/build/three.min.js" defer></script>
-  <script src="./app.js" defer></script>
+  <script type="importmap">
+    {"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.1/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.1/examples/jsm/"}}
+  </script>
+  <script type="module" src="./app.js"></script>
 </body>
 </html>

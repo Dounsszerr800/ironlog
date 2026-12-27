@@ -1,7 +1,9 @@
-'use strict';
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 
 const STORAGE_KEY = 'ironlog-data-v1';
-const MUSCLES = ['Pectoraux', 'Dos', 'Épaules', 'Biceps', 'Triceps', 'Quadriceps', 'Ischio-jambiers', 'Fessiers', 'Mollets', 'Abdominaux', 'Lombaires', 'Avant-bras'];
+const MUSCLES = ['Pectoraux', 'Dos', 'Épaules', 'Biceps', 'Triceps', 'Avant-bras', 'Abdominaux', 'Lombaires', 'Fessiers', 'Quadriceps', 'Adducteurs', 'Ischio-jambiers', 'Mollets'];
 
 const DEFAULT_EXERCISES = [
   { id: 'bench-press', name: 'Développé couché', category: 'Salle', muscle: 'Pectoraux', secondary: ['Triceps', 'Épaules'], equipment: 'Barre', type: 'Force' },
@@ -50,6 +52,8 @@ let selectedMuscle = 'Pectoraux';
 let muscleViewerCleanup = null;
 let currentWeekMuscleStats = {};
 let muscleViewerStatus = {};
+let muscleViewerRefresh = null;
+const ANATOMY_MODEL_URL = 'https://cdn.jsdelivr.net/gh/Charleeh/ecorche@main/model/ecorche.meshopt.glb';
 
 
 const app = document.getElementById('app');
@@ -225,6 +229,7 @@ function updateMuscleDetail(muscle) {
   const value = currentWeekMuscleStats[muscle] || 0;
   const status = muscleStatus(value);
   host.innerHTML = `<div class="muscle-detail-head"><div><div class="eyebrow">MUSCLE SÉLECTIONNÉ</div><h2>${esc(muscle)}</h2></div><span class="muscle-status-pill" style="--muscle-status:${status.color}"><i></i>${status.label}</span></div><div class="muscle-detail-stats"><div><strong>${Number.isInteger(value) ? value : value.toFixed(1)}</strong><span>Séries équivalentes cette semaine</span></div><div><strong>${value > 0 ? 'Oui' : 'Non'}</strong><span>Sollicité depuis lundi</span></div></div><p class="muted muscle-detail-note">Les exercices principaux comptent pour 1 série et les muscles secondaires pour 0,5. C'est un indicateur de suivi, pas une mesure médicale de fatigue.</p>`;
+  muscleViewerRefresh?.();
 }
 function renderMuscles() {
   currentWeekMuscleStats = effectiveMuscleStats(getWeekSessions());
@@ -241,132 +246,36 @@ function renderMuscles() {
     <section id="muscleDetail" class="muscle-detail-card" aria-live="polite"></section>
     <div class="notice" style="margin-top:13px">La couleur est calculée à partir des séries enregistrées cette semaine : 0 = vert, moins de 5 séries équivalentes = orange, 5 ou plus = rouge. Les muscles secondaires comptent pour moitié. Appuie sur une zone du modèle pour afficher son détail.</div>`;
 }
+function anatomyGroupFromName(rawName) {
+  const name = String(rawName || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, ' ');
+  const has = (pattern) => pattern.test(name);
+  if (has(/adductor/)) return 'Adducteurs';
+  if (has(/biceps femoris|semitendinosus|semimembranosus|hamstring/)) return 'Ischio-jambiers';
+  if (has(/gastrocnemius|soleus|tibialis|fibularis|peroneus|plantaris|triceps surae/)) return 'Mollets';
+  if (has(/quadriceps|vastus|rectus femoris/)) return 'Quadriceps';
+  if (has(/gluteus|gluteal/)) return 'Fessiers';
+  if (has(/rectus abdominis|transversus abdominis|oblique|pyramidalis/)) return 'Abdominaux';
+  if (has(/quadratus lumborum|multifidus|erector spinae|iliocostalis|longissimus|spinalis|rotatores|interspinales|psoas|iliopsoas/)) return 'Lombaires';
+  if (has(/pectoralis|serratus anterior/)) return 'Pectoraux';
+  if (has(/deltoid|supraspinatus|infraspinatus|teres minor|subscapularis|rotator cuff/)) return 'Épaules';
+  if (has(/trapezius|latissimus dorsi|rhomboid|teres major|serratus posterior/)) return 'Dos';
+  if (has(/triceps brachii|anconeus/)) return 'Triceps';
+  if (has(/biceps brachii|brachialis|coracobrachialis/)) return 'Biceps';
+  if (has(/brachioradialis|pronator|supinator|flexor carpi|extensor carpi|palmaris|flexor digitorum|extensor digitorum|lumbrical|interossei|thenar|hypothenar/)) return 'Avant-bras';
+  return null;
+}
+
 function initMuscleViewer() {
   const mount = document.getElementById('muscleViewer');
   if (!mount) return;
-  if (!window.THREE) {
-    mount.innerHTML = '<div class="muscle-viewer-loading">Le modèle 3D n’a pas pu se charger. Vérifie ta connexion internet puis actualise la page.</div>';
-    updateMuscleDetail(selectedMuscle);
-    return;
-  }
-  const THREE = window.THREE;
-  const scene = new THREE.Scene();
-  const camera = new THREE.PerspectiveCamera(39, 1, 0.1, 100);
-  camera.position.set(0, 0, 9.2);
-  camera.lookAt(0, -0.05, 0);
-  let renderer;
-  try {
-    renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'low-power' });
-  } catch (error) {
-    console.warn('WebGL indisponible :', error);
-    mount.innerHTML = '<div class="muscle-viewer-loading">Ce téléphone ou ce navigateur ne permet pas de lancer le modèle 3D. Essaie avec Chrome ou Safari à jour.</div>';
-    updateMuscleDetail(selectedMuscle);
-    return;
-  }
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
-  renderer.setClearColor(0x000000, 0);
-  renderer.outputColorSpace = THREE.SRGBColorSpace;
-  renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.18;
-  renderer.domElement.setAttribute('aria-hidden', 'true');
-  renderer.domElement.style.touchAction = 'none';
-  mount.innerHTML = '';
-  mount.appendChild(renderer.domElement);
-
-  scene.add(new THREE.HemisphereLight(0xdce4f1, 0x222329, 2.15));
-  const keyLight = new THREE.DirectionalLight(0xffffff, 3.0);
-  keyLight.position.set(3.8, 5.2, 7);
-  scene.add(keyLight);
-  const rimLight = new THREE.DirectionalLight(0x9ca8c2, 1.65);
-  rimLight.position.set(-4.5, 1.4, -4.5);
-  scene.add(rimLight);
-  const fillLight = new THREE.DirectionalLight(0xffffff, 0.75);
-  fillLight.position.set(-4, -2.5, 5);
-  scene.add(fillLight);
-
-  const body = new THREE.Group();
-  scene.add(body);
-  const sphere = new THREE.SphereGeometry(1, 30, 22);
-  const baseMaterial = new THREE.MeshStandardMaterial({ color: 0x858990, roughness: 0.68, metalness: 0.08 });
-  const baseDarkMaterial = new THREE.MeshStandardMaterial({ color: 0x666a71, roughness: 0.72, metalness: 0.05 });
-  const muscleMeshes = [];
-  function addEllipsoid(parent, x, y, z, sx, sy, sz, material, rz = 0, rx = 0) {
-    const mesh = new THREE.Mesh(sphere, material);
-    mesh.position.set(x, y, z);
-    mesh.scale.set(sx, sy, sz);
-    mesh.rotation.z = rz;
-    mesh.rotation.x = rx;
-    parent.add(mesh);
-    return mesh;
-  }
-  function basePart(x, y, z, sx, sy, sz, dark = false, rz = 0) {
-    return addEllipsoid(body, x, y, z, sx, sy, sz, dark ? baseDarkMaterial : baseMaterial, rz);
-  }
-  function musclePart(muscle, x, y, z, sx, sy, sz, rz = 0, rx = 0) {
-    const status = muscleViewerStatus[muscle] || muscleStatus(0);
-    const material = new THREE.MeshStandardMaterial({ color: status.color, roughness: 0.58, metalness: 0.025, emissive: status.color, emissiveIntensity: selectedMuscle === muscle ? 0.12 : 0.035 });
-    const mesh = addEllipsoid(body, x, y, z, sx, sy, sz, material, rz, rx);
-    mesh.userData.muscle = muscle;
-    muscleMeshes.push(mesh);
-    return mesh;
-  }
-
-  // Silhouette de base, en gris neutre.
-  basePart(0, 1.12, 0, 0.73, 1.02, 0.39);
-  basePart(0, 1.47, 0.015, 0.72, 0.48, 0.39);
-  basePart(0, -0.12, 0, 0.59, 0.48, 0.34);
-  basePart(0, 2.06, 0, 0.19, 0.34, 0.2);
-  basePart(0, 2.55, 0, 0.31, 0.42, 0.27);
-  // Visage et oreilles : détails sobres de la sculpture.
-  basePart(-0.31, 2.55, 0, 0.055, 0.12, 0.075, true);
-  basePart(0.31, 2.55, 0, 0.055, 0.12, 0.075, true);
-  // Bras, mains et jambes.
-  [-1, 1].forEach((side) => {
-    basePart(side * 0.82, 1.48, 0, 0.29, 0.32, 0.29);
-    basePart(side * 0.98, 0.96, 0, 0.22, 0.53, 0.22, false, -side * 0.10);
-    basePart(side * 1.07, 0.40, 0, 0.18, 0.18, 0.18);
-    basePart(side * 1.15, -0.02, 0, 0.16, 0.48, 0.16, false, -side * 0.06);
-    basePart(side * 1.17, -0.48, 0.015, 0.12, 0.18, 0.11);
-    basePart(side * 1.19, -0.62, 0.04, 0.13, 0.19, 0.09);
-    basePart(side * 0.34, -0.94, 0, 0.31, 0.72, 0.30, false, -side * 0.025);
-    basePart(side * 0.35, -1.60, 0, 0.23, 0.22, 0.23);
-    basePart(side * 0.37, -2.15, 0, 0.22, 0.59, 0.22);
-    basePart(side * 0.37, -2.72, 0, 0.13, 0.22, 0.14);
-    basePart(side * 0.37, -2.98, 0.12, 0.17, 0.14, 0.34);
-  });
-
-  // Groupes musculaires visibles de face.
-  [-1, 1].forEach((side) => {
-    musclePart('Pectoraux', side * 0.35, 1.42, 0.365, 0.39, 0.27, 0.115, -side * 0.10);
-    musclePart('Épaules', side * 0.82, 1.51, 0.19, 0.27, 0.29, 0.19, -side * 0.10);
-    musclePart('Biceps', side * 0.97, 0.91, 0.165, 0.17, 0.37, 0.135, -side * 0.10);
-    musclePart('Avant-bras', side * 1.15, -0.03, 0.125, 0.135, 0.43, 0.12, -side * 0.055);
-    musclePart('Obliques', side * 0.48, 0.53, 0.285, 0.16, 0.37, 0.09, -side * 0.13);
-    musclePart('Quadriceps', side * 0.34, -0.99, 0.255, 0.225, 0.62, 0.125, -side * 0.035);
-    musclePart('Mollets', side * 0.37, -2.17, 0.145, 0.17, 0.48, 0.13, -side * 0.025);
-    // Abdominaux : trois segments de chaque côté.
-    [0.83, 0.56, 0.29].forEach((y) => musclePart('Abdominaux', side * 0.145, y, 0.388, 0.125, 0.125, 0.075));
-  });
-
-  // Groupes musculaires visibles de dos.
-  [-1, 1].forEach((side) => {
-    musclePart('Triceps', side * 0.98, 0.91, -0.16, 0.17, 0.39, 0.13, -side * 0.10);
-    musclePart('Avant-bras', side * 1.15, -0.03, -0.125, 0.135, 0.43, 0.12, -side * 0.055);
-    musclePart('Dos', side * 0.47, 1.14, -0.335, 0.32, 0.58, 0.105, -side * 0.11);
-    musclePart('Lombaires', side * 0.145, 0.43, -0.34, 0.115, 0.42, 0.085, -side * 0.025);
-    musclePart('Fessiers', side * 0.31, -0.28, -0.285, 0.29, 0.34, 0.12, -side * 0.06);
-    musclePart('Ischio-jambiers', side * 0.34, -1.00, -0.245, 0.22, 0.61, 0.12, -side * 0.035);
-    musclePart('Mollets', side * 0.37, -2.17, -0.14, 0.17, 0.48, 0.13, -side * 0.025);
-  });
-  musclePart('Dos', 0, 1.76, -0.355, 0.30, 0.43, 0.105);
-  musclePart('Dos', 0, 1.28, -0.38, 0.16, 0.48, 0.09);
-
-  // Le modèle est légèrement incliné pour mieux révéler son volume.
-  body.rotation.y = 0;
-  body.rotation.x = 0.015;
-
-  const raycaster = new THREE.Raycaster();
-  const pointer = new THREE.Vector2();
+  let disposed = false;
+  let animationId = 0;
+  let renderer = null;
+  let resizeObserver = null;
+  let body = null;
+  let reset = null;
+  let muscleMeshes = [];
+  let selectedMaterials = [];
   let dragging = false;
   let moved = false;
   let startX = 0;
@@ -375,27 +284,85 @@ function initMuscleViewer() {
   let lastY = 0;
   let velocityY = 0;
   let velocityX = 0;
-  let animationId = 0;
-  let disposed = false;
+  let modelReady = false;
+  const raycaster = new THREE.Raycaster();
+  const pointer = new THREE.Vector2();
+  const scene = new THREE.Scene();
+  const camera = new THREE.PerspectiveCamera(36, 1, 0.1, 100);
+  camera.position.set(0, 0.1, 7.1);
+  camera.lookAt(0, 0, 0);
+
+  try {
+    renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'high-performance' });
+  } catch (error) {
+    console.warn('WebGL indisponible :', error);
+    mount.innerHTML = '<div class="muscle-viewer-loading">Ce téléphone ou ce navigateur ne permet pas de lancer le modèle 3D. Essaie avec Chrome ou Safari à jour.</div>';
+    updateMuscleDetail(selectedMuscle);
+    return;
+  }
+
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.65));
+  renderer.setClearColor(0x000000, 0);
+  renderer.outputColorSpace = THREE.SRGBColorSpace;
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 1.15;
+  renderer.domElement.setAttribute('aria-hidden', 'true');
+  renderer.domElement.style.touchAction = 'none';
+  mount.innerHTML = '';
+  mount.appendChild(renderer.domElement);
+
+  const loading = document.createElement('div');
+  loading.className = 'muscle-viewer-loading viewer-overlay';
+  loading.textContent = 'Chargement du modèle anatomique détaillé…';
+  mount.appendChild(loading);
+
+  scene.add(new THREE.HemisphereLight(0xe4e9f2, 0x25252b, 2.0));
+  const keyLight = new THREE.DirectionalLight(0xffffff, 3.0);
+  keyLight.position.set(3.8, 5.2, 7);
+  scene.add(keyLight);
+  const rimLight = new THREE.DirectionalLight(0xb4bfd2, 1.7);
+  rimLight.position.set(-4.5, 1.4, -4.5);
+  scene.add(rimLight);
+  const fillLight = new THREE.DirectionalLight(0xffffff, 0.85);
+  fillLight.position.set(-4, -2.5, 5);
+  scene.add(fillLight);
+
+  body = new THREE.Group();
+  scene.add(body);
 
   function updateOrientation() {
     const label = document.getElementById('muscleOrientation');
-    if (!label) return;
+    if (!label || !body) return;
     const angle = ((body.rotation.y % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2);
     const facing = Math.cos(angle);
     label.textContent = facing > 0.72 ? 'VUE AVANT' : facing < -0.72 ? 'VUE ARRIÈRE' : 'VUE DE PROFIL';
   }
+
+  function refreshColors() {
+    muscleMeshes.forEach((mesh) => {
+      const muscle = mesh.userData.ironlogMuscle;
+      if (!muscle || !mesh.material) return;
+      const status = muscleViewerStatus[muscle] || muscleStatus(0);
+      const color = new THREE.Color(status.color);
+      const selected = muscle === selectedMuscle;
+      if (selected) color.lerp(new THREE.Color('#ffffff'), 0.16);
+      mesh.material.color.copy(color);
+      mesh.material.emissive.set(status.color);
+      mesh.material.emissiveIntensity = selected ? 0.11 : 0.018;
+    });
+  }
+  muscleViewerRefresh = refreshColors;
+
   function selectFromPointer(event) {
+    if (!modelReady) return;
     const rect = renderer.domElement.getBoundingClientRect();
     pointer.x = ((event.clientX - rect.left) / rect.width) * 2 - 1;
     pointer.y = -((event.clientY - rect.top) / rect.height) * 2 + 1;
     raycaster.setFromCamera(pointer, camera);
-    const hit = raycaster.intersectObjects(muscleMeshes, false).find((item) => item.object.userData.muscle);
-    if (hit) {
-      updateMuscleDetail(hit.object.userData.muscle);
-      muscleMeshes.forEach((mesh) => { mesh.material.emissiveIntensity = mesh.userData.muscle === selectedMuscle ? 0.16 : 0.035; });
-    }
+    const hit = raycaster.intersectObjects(muscleMeshes, false).find((item) => item.object.userData.ironlogMuscle);
+    if (hit) updateMuscleDetail(hit.object.userData.ironlogMuscle);
   }
+
   const onPointerDown = (event) => {
     dragging = true;
     moved = false;
@@ -407,14 +374,14 @@ function initMuscleViewer() {
     renderer.domElement.setPointerCapture?.(event.pointerId);
   };
   const onPointerMove = (event) => {
-    if (!dragging) return;
+    if (!dragging || !body) return;
     const dx = event.clientX - lastX;
     const dy = event.clientY - lastY;
     if (Math.abs(event.clientX - startX) + Math.abs(event.clientY - startY) > 5) moved = true;
     body.rotation.y += dx * 0.009;
-    body.rotation.x = Math.max(-0.32, Math.min(0.32, body.rotation.x + dy * 0.0045));
-    velocityY = dx * 0.0009;
-    velocityX = dy * 0.00035;
+    body.rotation.x = Math.max(-0.25, Math.min(0.25, body.rotation.x + dy * 0.0035));
+    velocityY = dx * 0.00085;
+    velocityX = dy * 0.00025;
     lastX = event.clientX;
     lastY = event.clientY;
     updateOrientation();
@@ -426,33 +393,46 @@ function initMuscleViewer() {
     renderer.domElement.releasePointerCapture?.(event.pointerId);
     if (!moved) selectFromPointer(event);
   };
+  const onWheel = (event) => {
+    event.preventDefault();
+    camera.position.z = THREE.MathUtils.clamp(camera.position.z + event.deltaY * 0.004, 4.8, 10.5);
+  };
   renderer.domElement.addEventListener('pointerdown', onPointerDown);
   renderer.domElement.addEventListener('pointermove', onPointerMove);
   renderer.domElement.addEventListener('pointerup', onPointerUp);
   renderer.domElement.addEventListener('pointercancel', onPointerUp);
+  renderer.domElement.addEventListener('wheel', onWheel, { passive: false });
 
-  const reset = document.getElementById('muscleReset');
-  const onReset = () => { body.rotation.set(0, 0, 0); velocityY = 0; velocityX = 0; updateOrientation(); };
+  reset = document.getElementById('muscleReset');
+  const onReset = () => {
+    if (!body) return;
+    body.rotation.set(0, 0, 0);
+    camera.position.set(0, 0.1, 7.1);
+    velocityY = 0;
+    velocityX = 0;
+    updateOrientation();
+  };
   reset?.addEventListener('click', onReset);
 
   function resize() {
+    if (!renderer) return;
     const width = Math.max(1, mount.clientWidth);
     const height = Math.max(1, mount.clientHeight);
     camera.aspect = width / height;
     camera.updateProjectionMatrix();
     renderer.setSize(width, height, false);
   }
-  const resizeObserver = window.ResizeObserver ? new ResizeObserver(resize) : null;
+  resizeObserver = window.ResizeObserver ? new ResizeObserver(resize) : null;
   resizeObserver?.observe(mount);
   if (!resizeObserver) window.addEventListener('resize', resize);
   resize();
 
   function animate() {
-    if (disposed) return;
+    if (disposed || !renderer) return;
     animationId = requestAnimationFrame(animate);
-    if (!dragging) {
+    if (!dragging && body) {
       body.rotation.y += velocityY;
-      body.rotation.x = Math.max(-0.32, Math.min(0.32, body.rotation.x + velocityX));
+      body.rotation.x = Math.max(-0.25, Math.min(0.25, body.rotation.x + velocityX));
       velocityY *= 0.94;
       velocityX *= 0.92;
       if (Math.abs(velocityY) < 0.00002) velocityY = 0;
@@ -462,23 +442,103 @@ function initMuscleViewer() {
     renderer.render(scene, camera);
   }
   animate();
-  updateMuscleDetail(selectedMuscle);
+
+  const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
+  loader.load(ANATOMY_MODEL_URL, (gltf) => {
+    if (disposed) {
+      gltf.scene.traverse((node) => {
+        node.geometry?.dispose?.();
+        if (Array.isArray(node.material)) node.material.forEach((mat) => mat.dispose?.());
+        else node.material?.dispose?.();
+      });
+      return;
+    }
+
+    const anatomicalScene = gltf.scene;
+    anatomicalScene.updateMatrixWorld(true);
+    const bounds = new THREE.Box3().setFromObject(anatomicalScene);
+    const size = bounds.getSize(new THREE.Vector3());
+    const center = bounds.getCenter(new THREE.Vector3());
+    const fitScale = 4.25 / Math.max(size.y, 0.001);
+    const holder = new THREE.Group();
+    holder.add(anatomicalScene);
+    holder.scale.setScalar(fitScale);
+    holder.position.set(-center.x * fitScale, -center.y * fitScale, -center.z * fitScale);
+    body.add(holder);
+
+    function visit(node, inherited = {}) {
+      const meta = { ...inherited, ...(node.userData || {}) };
+      if (node.isMesh) {
+        const layer = String(meta.layer || '').toLowerCase();
+        if (layer === 'skeleton' || meta.tissue) {
+          node.visible = false;
+        } else if (layer.includes('muscle')) {
+          const groupName = meta.group || meta.name || node.name;
+          const trackedMuscle = anatomyGroupFromName(groupName);
+          node.visible = true;
+          if (trackedMuscle) {
+            node.userData.ironlogMuscle = trackedMuscle;
+            const colorAttribute = node.geometry?.getAttribute('color');
+            if (colorAttribute && !node.geometry.userData.ironlogGrayscale) {
+              for (let i = 0; i < colorAttribute.count; i += 1) {
+                const offset = i * colorAttribute.itemSize;
+                const luminance = colorAttribute.array[offset] * 0.2126 + colorAttribute.array[offset + 1] * 0.7152 + colorAttribute.array[offset + 2] * 0.0722;
+                const shade = 0.72 + Math.min(1, luminance) * 0.28;
+                colorAttribute.array[offset] = shade;
+                colorAttribute.array[offset + 1] = shade;
+                colorAttribute.array[offset + 2] = shade;
+              }
+              colorAttribute.needsUpdate = true;
+              node.geometry.userData.ironlogGrayscale = true;
+            }
+            const status = muscleViewerStatus[trackedMuscle] || muscleStatus(0);
+            node.material = new THREE.MeshStandardMaterial({
+              color: status.color,
+              roughness: 0.76,
+              metalness: 0.0,
+              vertexColors: Boolean(colorAttribute),
+              emissive: status.color,
+              emissiveIntensity: trackedMuscle === selectedMuscle ? 0.11 : 0.018
+            });
+            muscleMeshes.push(node);
+          } else {
+            node.material = new THREE.MeshStandardMaterial({ color: '#66707b', roughness: 0.8, metalness: 0, vertexColors: Boolean(node.geometry?.getAttribute('color')) });
+          }
+        } else {
+          node.visible = false;
+        }
+      }
+      node.children?.forEach((child) => visit(child, meta));
+    }
+    visit(anatomicalScene);
+    modelReady = true;
+    loading.remove();
+    refreshColors();
+    updateMuscleDetail(selectedMuscle);
+  }, (progress) => {
+    if (disposed || !progress.total) return;
+    const percent = Math.min(99, Math.round(progress.loaded / progress.total * 100));
+    loading.textContent = `Chargement du modèle anatomique… ${percent}%`;
+  }, (error) => {
+    if (disposed) return;
+    console.error('Erreur de chargement du modèle anatomique :', error);
+    loading.textContent = 'Le modèle anatomique ne peut pas être chargé. Vérifie ta connexion internet puis actualise la page.';
+  });
 
   muscleViewerCleanup = () => {
     disposed = true;
+    muscleViewerRefresh = null;
     cancelAnimationFrame(animationId);
     resizeObserver?.disconnect();
     if (!resizeObserver) window.removeEventListener('resize', resize);
-    renderer.domElement.removeEventListener('pointerdown', onPointerDown);
-    renderer.domElement.removeEventListener('pointermove', onPointerMove);
-    renderer.domElement.removeEventListener('pointerup', onPointerUp);
-    renderer.domElement.removeEventListener('pointercancel', onPointerUp);
+    renderer?.domElement.removeEventListener('pointerdown', onPointerDown);
+    renderer?.domElement.removeEventListener('pointermove', onPointerMove);
+    renderer?.domElement.removeEventListener('pointerup', onPointerUp);
+    renderer?.domElement.removeEventListener('pointercancel', onPointerUp);
+    renderer?.domElement.removeEventListener('wheel', onWheel);
     reset?.removeEventListener('click', onReset);
-    muscleMeshes.forEach((mesh) => mesh.material.dispose());
-    sphere.dispose();
-    baseMaterial.dispose();
-    baseDarkMaterial.dispose();
-    renderer.dispose();
+    muscleMeshes.forEach((mesh) => mesh.material?.dispose?.());
+    renderer?.dispose();
   };
 }
 function renderHistory() { return renderSessions(); }

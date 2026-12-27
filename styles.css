@@ -162,6 +162,7 @@ textarea.field { min-height: 76px; resize: vertical; }
 .muscle-viewer canvas { display: block; width: 100%; height: 100%; cursor: grab; outline: none; }
 .muscle-viewer canvas.is-dragging { cursor: grabbing; }
 .muscle-viewer-loading { height: 100%; min-height: 390px; display: grid; place-items: center; padding: 30px; text-align: center; color: #a7a7b0; font-size: 12px; }
+.muscle-viewer-loading.viewer-overlay { position: absolute; inset: 0; z-index: 3; min-height: 0; height: auto; background: rgba(11,11,13,.82); pointer-events: none; }
 .muscle-viewer-foot { display: flex; justify-content: space-between; gap: 10px; padding: 0 14px 13px; color: #898992; font-size: 9px; font-weight: 750; letter-spacing: .3px; }
 #muscleOrientation { color: #e7e7eb; letter-spacing: 1px; }
 .muscle-detail-card { margin-top: 12px; padding: 15px; border: 1px solid #303036; border-radius: 17px; background: linear-gradient(145deg, #19191d, #121215); }
