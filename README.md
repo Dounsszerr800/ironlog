@@ -1,22 +1,26 @@
-# IRONLOG V9 — rendu anatomique opaque
+# IRONLOG V10 — finition couleur anatomique
 
-Cette version corrige le rendu du modèle 3D :
+Cette version corrige l'effet « os blancs » visible dans le mode complet du modèle 3D.
 
-- Les maillages du squelette (os, cartilages, dents et yeux) ne sont plus masqués ; ils servent de support anatomique derrière les muscles.
-- Le mode **Complet** affiche en même temps les muscles superficiels, les muscles profonds et le squelette.
-- Les modes **Superficiels** et **Profonds** restent disponibles ; le squelette de soutien demeure visible dans les deux modes.
-- Les matériaux des os et muscles sont explicitement opaques (`transparent=false`, `opacity=1`, `depthWrite=true`, `depthTest=true`).
-- Les 11 groupes cliquables, la clé de stockage locale `ironlog-data-v1`, les séances et les records sont conservés.
+## Modifications
+- Le squelette reste visible comme support opaque pour limiter les trous visuels.
+- Les meshes de soutien sont recolorés en teintes chaudes et anatomiques : terracotta/rose pour les os, rose clair pour les cartilages et teintes plus sombres pour les dents/yeux.
+- Les ombres de vertex du modèle sont conservées sous forme de nuances, au lieu d'un blanc uniforme.
+- Les meshes musculaires gardent le système de couleurs IRONLOG : vert/orange/rouge pour les 11 groupes sélectionnables et rouge pour les autres groupes.
+- Les tendons et aponévroses clairs présents dans les vertex colors des meshes musculaires restent visibles.
+- La clé de stockage locale `ironlog-data-v1` est inchangée : séances et records ne sont pas migrés ni effacés.
+- Cache PWA et URL des scripts passés à V10.
 
 ## Installation
-1. Exporter une sauvegarde de ses données depuis les paramètres IRONLOG.
+1. Exporter une sauvegarde IRONLOG par précaution.
 2. Extraire cette archive.
-3. Dans le dépôt GitHub `ironlog`, cliquer sur **Add file → Upload files**.
-4. Déposer les fichiers extraits à la racine et remplacer les fichiers du même nom.
-5. Vérifier `index.html`, `app.js`, `styles.css` et `service-worker.js`, puis faire **Commit changes**.
-6. Actualiser la page publiée. Le cache passe à V9.
+3. Dans le dépôt GitHub `ironlog`, ouvrir **Add file → Upload files**.
+4. Déposer les fichiers extraits à la racine en remplaçant les fichiers de même nom.
+5. Vérifier que `index.html`, `app.js`, `styles.css`, `service-worker.js`, `manifest.json` et les icônes sont à la racine.
+6. Faire **Commit changes**.
+7. Ouvrir le site, puis forcer l'actualisation. Sur le téléphone, fermer complètement l'application installée puis la rouvrir ; si l'ancien cache persiste, ouvrir le site dans le navigateur et actualiser.
 
-## Limite importante du modèle source
-Le modèle Écorché comprend le squelette et les muscles, mais n'inclut pas la peau ni tous les tissus mous/organes. Réactiver le squelette et les deux couches musculaires remplit les principales ouvertures anatomiques (sternum, côtes, colonne, crâne), mais ne peut pas garantir l'absence absolue de tout vide dans les zones où le modèle source ne fournit aucune géométrie. Pour une enveloppe corporelle complètement continue, il faudrait ajouter une vraie géométrie de remplissage/peau compatible avec ce modèle, et la contrôler visuellement.
+## Limite du modèle
+Le modèle Écorché utilisé est constitué de meshes de muscles et de squelette, sans véritable enveloppe de peau. La V10 harmonise visuellement les surfaces osseuses/cartilagineuses qui servent de support ; elle ne transforme pas la géométrie osseuse en vrais muscles ou en peau. Le rendu final doit être vérifié dans le navigateur et sur le téléphone après publication.
 
-Voir `ATTRIBUTION.md` pour les crédits et licences du modèle.
+Voir `ATTRIBUTION.md` pour les crédits et licences du modèle anatomique.
