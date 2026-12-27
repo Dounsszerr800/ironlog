@@ -1,5 +1,5 @@
-const CACHE_NAME = 'ironlog-shell-v11-red-support';
-const APP_FILES = ['./', './index.html', './styles.css', './styles.css?v=11', './app.js', './app.js?v=11', './manifest.json', './icon.svg', './icon-192.png', './icon-512.png', './apple-touch-icon.png', './ATTRIBUTION.md'];
+const CACHE_NAME = 'ironlog-shell-v12-final-polish';
+const APP_FILES = ['./', './index.html', './styles.css', './styles.css?v=12', './app.js', './app.js?v=12', './manifest.json', './icon.svg', './icon-192.png', './icon-512.png', './apple-touch-icon.png', './ATTRIBUTION.md'];
 
 self.addEventListener('install', (event) => {
   event.waitUntil(caches.open(CACHE_NAME).then((cache) => cache.addAll(APP_FILES)));

@@ -1,31 +1,28 @@
-# IRONLOG V10 — finition couleur anatomique
+# IRONLOG V12 — finition finale du modèle anatomique et correction des fenêtres
 
-Cette version corrige l'effet « os blancs » visible dans le mode complet du modèle 3D.
-
-## Modifications
-- Le squelette reste visible comme support opaque pour limiter les trous visuels.
-- Les meshes de soutien sont recolorés en teintes chaudes et anatomiques : terracotta/rose pour les os, rose clair pour les cartilages et teintes plus sombres pour les dents/yeux.
-- Les ombres de vertex du modèle sont conservées sous forme de nuances, au lieu d'un blanc uniforme.
-- Les meshes musculaires gardent le système de couleurs IRONLOG : vert/orange/rouge pour les 11 groupes sélectionnables et rouge pour les autres groupes.
-- Les tendons et aponévroses clairs présents dans les vertex colors des meshes musculaires restent visibles.
-- La clé de stockage locale `ironlog-data-v1` est inchangée : séances et records ne sont pas migrés ni effacés.
-- Cache PWA et URL des scripts passés à V10.
+## Modifications V12
+- Tous les muscles non sélectionnables et les structures de soutien utilisent une seule teinte rouge foncé : `#a91f27`. Les anciennes variations de couleur intégrées aux vertex colors sont neutralisées pour ces surfaces.
+- Le rouge de statut « Bien travaillé » des 11 groupes sélectionnables utilise également `#a91f27`. Les statuts vert et orange restent disponibles pour le suivi hebdomadaire.
+- Les détails anatomiques restent visibles grâce à la géométrie, aux normales et à l'éclairage 3D ; les nuances blanches/rouges issues des couleurs intégrées au modèle ne modifient plus la teinte de base.
+- Les commandes « Superficiels » et « Profonds » sont supprimées. Les couches musculaires superficielles et profondes sont affichées ensemble en permanence, avec le squelette de soutien.
+- Correction du bug de fermeture des fenêtres : l'ancien `stopPropagation()` sur la fenêtre bloquait l'écouteur de clic global et empêchait le bouton × ainsi que les actions à l'intérieur de certaines fenêtres de fonctionner. Les clics remontent maintenant vers le gestionnaire central.
+- Le bouton de fermeture possède une zone tactile plus grande. La touche Échap ferme également la fenêtre ouverte.
+- La clé de stockage locale `ironlog-data-v1` est inchangée : les séances, records et exercices personnalisés ne sont pas migrés ni effacés.
+- Cache PWA et URL des scripts passés en V12.
 
 ## Installation
 1. Exporter une sauvegarde IRONLOG par précaution.
-2. Extraire cette archive.
-3. Dans le dépôt GitHub `ironlog`, ouvrir **Add file → Upload files**.
-4. Déposer les fichiers extraits à la racine en remplaçant les fichiers de même nom.
-5. Vérifier que `index.html`, `app.js`, `styles.css`, `service-worker.js`, `manifest.json` et les icônes sont à la racine.
-6. Faire **Commit changes**.
-7. Ouvrir le site, puis forcer l'actualisation. Sur le téléphone, fermer complètement l'application installée puis la rouvrir ; si l'ancien cache persiste, ouvrir le site dans le navigateur et actualiser.
+2. Extraire cette archive ZIP.
+3. Dans le dépôt GitHub `ironlog`, cliquer sur **Add file → Upload files**.
+4. Déposer les fichiers extraits à la racine du dépôt en remplaçant les fichiers de même nom.
+5. Vérifier que `index.html`, `app.js`, `styles.css`, `service-worker.js`, `manifest.json` et les icônes sont directement à la racine.
+6. Cliquer sur **Commit changes**.
+7. Ouvrir IRONLOG dans le navigateur, actualiser la page. Pour la PWA installée, fermer complètement l'application puis la rouvrir.
 
-## Limite du modèle
-Le modèle Écorché utilisé est constitué de meshes de muscles et de squelette, sans véritable enveloppe de peau. La V10 harmonise visuellement les surfaces osseuses/cartilagineuses qui servent de support ; elle ne transforme pas la géométrie osseuse en vrais muscles ou en peau. Le rendu final doit être vérifié dans le navigateur et sur le téléphone après publication.
+## Vérifications
+- Syntaxe JavaScript vérifiée avec Node.js.
+- Archive ZIP et présence des fichiers principaux vérifiées.
+- Contrôles statiques confirmés : aucun sélecteur de couche superficielle/profonde ne reste dans l'interface, le gestionnaire de fenêtre n'interrompt plus la propagation des clics, et les versions de cache sont V12.
+- Le rendu 3D et les interactions tactiles finales doivent être confirmés après publication sur l'appareil, car l'aperçu dépend du chargement distant du modèle GLB.
 
 Voir `ATTRIBUTION.md` pour les crédits et licences du modèle anatomique.
-
-
-## V11 — uniform red anatomy support
-
-Les structures de support auparavant blanches (os, cartilages, dents et yeux) utilisent maintenant le même rouge `#d93642` que les muscles non sélectionnables. Le relief reste visible par de légères variations de luminosité en niveaux de gris multipliées par ce rouge. Cache du service worker incrémenté en V11.

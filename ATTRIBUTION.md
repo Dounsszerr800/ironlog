@@ -22,3 +22,7 @@ IRONLOG V5 utilise les métadonnées `name`, `group` et `layer` du modèle pour 
 ## Rendu IRONLOG V9
 
 Le code de visualisation affiche désormais les structures du squelette comme support opaque derrière les muscles et réunit les couches musculaires dans le mode « Complet ». Cette modification concerne uniquement l'affichage à l'exécution ; la géométrie du modèle source n'est pas modifiée. Le modèle source ne contient pas de peau ni de l'ensemble des tissus mous.
+
+
+## Modifications visuelles IRONLOG V12
+Les maillages anatomiques d’origine restent attribués à leur auteur et soumis à leur licence d’origine. IRONLOG V12 applique une teinte rouge uniforme aux maillages non sélectionnables et aux structures de soutien ; cette recoloration ne change pas la géométrie ni la paternité du modèle.

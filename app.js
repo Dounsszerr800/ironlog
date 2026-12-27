@@ -19,7 +19,7 @@ const MUSCLE_VIEW_GROUPS = [
 ];
 const MUSCLE_VIEW_GROUP_BY_SOURCE = new Map(MUSCLE_VIEW_GROUPS.flatMap((group) => group.sources.map((source) => [source, group.key])));
 const MUSCLE_VIEW_GROUP_BY_KEY = new Map(MUSCLE_VIEW_GROUPS.map((group) => [group.key, group]));
-const NON_SELECTABLE_MUSCLE_COLOR = '#d93642';
+const NON_SELECTABLE_MUSCLE_COLOR = '#a91f27';
 const LEGACY_MUSCLE_ALIASES = {
   'Dos': ['Grands dorsaux', 'Trapèzes', 'Rhomboïdes', 'Érecteurs du rachis'],
   'Épaules': ['Deltoïdes', 'Coiffe des rotateurs']
@@ -71,7 +71,6 @@ let toastTimer = null;
 let selectedMuscle = 'Pectoraux';
 let selectedAnatomicalStructure = null;
 let anatomyMuscleEntities = new Map();
-let currentAnatomyLayer = 'complete';
 let muscleViewerCleanup = null;
 let currentWeekMuscleStats = {};
 let muscleViewerStatus = {};
@@ -245,7 +244,7 @@ function renderRecords() {
 function muscleStatus(value) {
   if (value <= 0) return { key: 'rest', label: 'Au repos', color: '#34d17b' };
   if (value < 5) return { key: 'moderate', label: 'Sollicité', color: '#ff9d38' };
-  return { key: 'high', label: 'Bien travaillé', color: '#f0444d' };
+  return { key: 'high', label: 'Bien travaillé', color: NON_SELECTABLE_MUSCLE_COLOR };
 }
 function muscleVolumeText(value) {
   return `${Number.isInteger(value) ? value : value.toFixed(1)} série${value === 1 ? '' : 's'} équivalente${value === 1 ? '' : 's'}`;
@@ -351,18 +350,13 @@ function renderMuscles() {
     <div class="stats-grid muscle-summary-grid"><div class="stat-card"><div class="stat-label">Groupes sollicités</div><div class="stat-value">${worked}</div><div class="stat-foot">Cette semaine</div></div><div class="stat-card"><div class="stat-label">Groupes cliquables</div><div class="stat-value">${MUSCLE_VIEW_GROUPS.length}</div><div class="stat-foot">Sur le modèle 3D</div></div></div>
     <div class="muscle-legend"><span><i class="legend-dot rest"></i>Pas travaillé</span><span><i class="legend-dot moderate"></i>Sollicité</span><span><i class="legend-dot high"></i>Bien travaillé / non cliquable</span></div>
     <section class="muscle-model-card">
-      <div class="muscle-model-head"><div><strong>Modèle anatomique 3D</strong><small>Corps anatomique complet · rotation libre à 360°</small></div><button class="muscle-reset" id="muscleReset" type="button" aria-label="Réinitialiser la rotation">↺ <span>Recentrer</span></button></div>
-      <div class="muscle-layer-switch" role="group" aria-label="Affichage anatomique">
-        <button type="button" data-muscle-layer="complete" aria-pressed="true">Complet</button>
-        <button type="button" data-muscle-layer="superficial muscles" aria-pressed="false">Superficiels</button>
-        <button type="button" data-muscle-layer="deep muscles" aria-pressed="false">Profonds</button>
-      </div>
+      <div class="muscle-model-head"><div><strong>Modèle anatomique 3D</strong><small>Toutes les couches anatomiques visibles · rotation libre à 360°</small></div><button class="muscle-reset" id="muscleReset" type="button" aria-label="Réinitialiser la rotation">↺ <span>Recentrer</span></button></div>
       <div id="muscleViewer" class="muscle-viewer" aria-label="Modèle 3D anatomique : seuls onze groupes musculaires sont sélectionnables"><div class="muscle-viewer-loading">Chargement du modèle anatomique…</div></div>
       <div class="muscle-viewer-foot"><span id="muscleOrientation">VUE AVANT</span><span>Glisse pour tourner · touche un groupe autorisé</span></div>
     </section>
     <div class="muscle-group-picker-wrap"><div class="muscle-group-picker-title">UNE SÉLECTION PAR GROUPE</div><div class="muscle-group-picker" role="group" aria-label="Sélectionner un groupe musculaire">${MUSCLE_VIEW_GROUPS.map((group) => `<button type="button" data-muscle-group="${esc(group.key)}" aria-pressed="false">${esc(group.label)}</button>`).join('')}</div></div>
     <section id="muscleDetail" class="muscle-detail-card" aria-live="polite"></section>
-    <div class="notice" style="margin-top:13px">Le mode Complet affiche les muscles superficiels, les muscles profonds et le squelette de soutien. Groupes cliquables : biceps, triceps, trapèzes, grands dorsaux, ischio-jambiers, quadriceps, mollets, épaules, abdos, pectoraux et avant-bras. Tous les autres muscles restent rouges et ne peuvent pas être sélectionnés. Les couleurs vert, orange et rouge des 11 groupes suivent tes séances enregistrées.</div>`;
+    <div class="notice" style="margin-top:13px">Les muscles superficiels, les muscles profonds et le squelette de soutien sont affichés ensemble en permanence. Groupes cliquables : biceps, triceps, trapèzes, grands dorsaux, ischio-jambiers, quadriceps, mollets, épaules, abdos, pectoraux et avant-bras. Tous les autres muscles restent rouges et ne peuvent pas être sélectionnés. Les couleurs vert, orange et rouge des 11 groupes suivent tes séances enregistrées.</div>`;
 }
 
 function anatomyGroupFromName(rawName) {
@@ -444,28 +438,21 @@ function initMuscleViewer() {
     const RED = NON_SELECTABLE_MUSCLE_COLOR;
     const geometry = node.geometry?.clone?.();
     if (geometry) node.geometry = geometry;
+    // Ignore baked vertex colours on support structures: every support mesh
+    // receives one identical deep-red base colour. Surface relief still comes
+    // from the mesh normals and scene lighting.
     const colorAttribute = geometry?.getAttribute('color');
-    let vertexColors = false;
     if (colorAttribute && colorAttribute.itemSize >= 3) {
-      for (let i = 0; i < colorAttribute.count; i += 1) {
-        const offset = i * colorAttribute.itemSize;
-        const r = colorAttribute.array[offset];
-        const g = colorAttribute.array[offset + 1];
-        const b = colorAttribute.array[offset + 2];
-        const luminance = Math.max(0, Math.min(1, r * 0.2126 + g * 0.7152 + b * 0.0722));
-        const shade = 0.72 + luminance * 0.28;
-        colorAttribute.setXYZ(i, shade, shade, shade);
-      }
+      for (let i = 0; i < colorAttribute.count; i += 1) colorAttribute.setXYZ(i, 1, 1, 1);
       colorAttribute.needsUpdate = true;
-      vertexColors = true;
     }
     const material = new THREE.MeshStandardMaterial({
       color: RED,
-      vertexColors,
-      roughness: 0.82,
+      vertexColors: false,
+      roughness: 0.86,
       metalness: 0.0,
-      emissive: new THREE.Color(RED),
-      emissiveIntensity: 0.035,
+      emissive: new THREE.Color('#000000'),
+      emissiveIntensity: 0,
       transparent: false,
       opacity: 1,
       alphaTest: 0,
@@ -482,7 +469,6 @@ function initMuscleViewer() {
   let startX = 0, startY = 0, lastX = 0, lastY = 0;
   let velocityY = 0, velocityX = 0;
   let modelReady = false;
-  let activeLayer = currentAnatomyLayer;
   const raycaster = new THREE.Raycaster();
   const pointer = new THREE.Vector2();
   const scene = new THREE.Scene();
@@ -545,35 +531,15 @@ function initMuscleViewer() {
         : NON_SELECTABLE_MUSCLE_COLOR;
       const color = new THREE.Color(statusColor);
       const selected = selectable && Boolean(selectedAnatomicalStructure) && mesh.userData.ironlogMuscleKey === selectedAnatomicalStructure;
-      if (selected) color.lerp(new THREE.Color('#ffffff'), 0.2);
       if (mesh.material) {
         mesh.material.color.copy(color);
-        mesh.material.emissive.set(statusColor);
-        mesh.material.emissiveIntensity = selected ? 0.16 : (selectable ? 0.025 : 0.035);
+        mesh.material.emissive.set('#000000');
+        mesh.material.emissiveIntensity = 0;
+        if (selected) mesh.material.emissive.set(statusColor), mesh.material.emissiveIntensity = 0.07;
       }
     });
   }
   muscleViewerRefresh = refreshColors;
-
-  function setLayer(layer) {
-    activeLayer = layer;
-    currentAnatomyLayer = layer;
-    anatomyMeshes.forEach((mesh) => {
-      const meshLayer = mesh.userData.ironlogLayer;
-      // The skeleton (bones, cartilage, teeth and eyes) stays visible as an
-      // opaque anatomical backing in every view, so open muscle gaps do not
-      // reveal the far side of the model or the viewer background.
-      mesh.visible = meshLayer === 'skeleton' || layer === 'complete' || meshLayer === layer;
-    });
-    document.querySelectorAll('[data-muscle-layer]').forEach((button) => {
-      button.setAttribute('aria-pressed', String(button.dataset.muscleLayer === activeLayer));
-    });
-    if (selectedAnatomicalStructure) {
-      const selectedEntity = anatomyMuscleEntities.get(selectedAnatomicalStructure);
-      if (!selectedEntity || !selectedEntity.meshes.some((mesh) => mesh.visible)) updateMuscleDetail(null, null);
-    }
-    refreshColors();
-  }
 
   function selectFromPointer(event) {
     if (!modelReady) return;
@@ -632,13 +598,6 @@ function initMuscleViewer() {
   renderer.domElement.addEventListener('pointerup', onPointerUp);
   renderer.domElement.addEventListener('pointercancel', onPointerUp);
   renderer.domElement.addEventListener('wheel', onWheel, { passive: false });
-
-  const layerButtons = [...document.querySelectorAll('[data-muscle-layer]')];
-  const onLayerClick = (event) => {
-    const button = event.target.closest('[data-muscle-layer]');
-    if (button) setLayer(button.dataset.muscleLayer);
-  };
-  layerButtons.forEach((button) => button.addEventListener('click', onLayerClick));
 
   const groupButtons = [...document.querySelectorAll('[data-muscle-group]')];
   const onGroupClick = (event) => {
@@ -735,7 +694,8 @@ function initMuscleViewer() {
           const sourceMuscle = anatomyGroupFromName(`${meta.group || ''} ${structureName} ${node.name || ''}`);
           const selectableGroup = selectableAnatomyGroup(sourceMuscle);
           const selectionKey = selectableGroup ? `ironlog-group:${selectableGroup}` : null;
-          node.visible = activeLayer === 'complete' || layer === activeLayer;
+          // Keep superficial and deep muscle meshes visible together at all times.
+          node.visible = true;
           node.userData.ironlogMuscle = selectableGroup;
           // Every mesh belonging to a group gets the same canonical key. This
           // deliberately merges left/right sides and individual heads/portions.
@@ -759,17 +719,10 @@ function initMuscleViewer() {
           }
 
           const colorAttribute = node.geometry?.getAttribute('color');
-          // Desaturate the source vertex colours once so the weekly status colour remains clear,
-          // while preserving the original anatomical relief and baked shadows.
+          // Keep the model's anatomy in the geometry, not in baked colour
+          // variations. This gives each non-selectable part the same deep red.
           if (colorAttribute && !node.geometry.userData.ironlogStatusMap) {
-            for (let i = 0; i < colorAttribute.count; i += 1) {
-              const offset = i * colorAttribute.itemSize;
-              const luminance = colorAttribute.array[offset] * 0.2126 + colorAttribute.array[offset + 1] * 0.7152 + colorAttribute.array[offset + 2] * 0.0722;
-              const shade = 0.72 + Math.min(1, luminance) * 0.28;
-              colorAttribute.array[offset] = shade;
-              colorAttribute.array[offset + 1] = shade;
-              colorAttribute.array[offset + 2] = shade;
-            }
+            for (let i = 0; i < colorAttribute.count; i += 1) colorAttribute.setXYZ(i, 1, 1, 1);
             colorAttribute.needsUpdate = true;
             node.geometry.userData.ironlogStatusMap = true;
           }
@@ -779,11 +732,11 @@ function initMuscleViewer() {
             : NON_SELECTABLE_MUSCLE_COLOR;
           node.material = new THREE.MeshStandardMaterial({
             color: initialColor,
-            roughness: 0.82,
+            roughness: 0.86,
             metalness: 0.0,
-            vertexColors: Boolean(colorAttribute),
-            emissive: initialColor,
-            emissiveIntensity: selectableGroup ? 0.025 : 0.035,
+            vertexColors: false,
+            emissive: new THREE.Color('#000000'),
+            emissiveIntensity: 0,
             transparent: false,
             opacity: 1,
             alphaTest: 0,
@@ -802,7 +755,6 @@ function initMuscleViewer() {
     visit(anatomicalScene);
     modelReady = true;
     loading.remove();
-    layerButtons.forEach((button) => button.setAttribute('aria-pressed', String(button.dataset.muscleLayer === activeLayer)));
     refreshColors();
     updateMuscleDetail(null, null);
   }, (progress) => {
@@ -826,7 +778,6 @@ function initMuscleViewer() {
     renderer?.domElement.removeEventListener('pointerup', onPointerUp);
     renderer?.domElement.removeEventListener('pointercancel', onPointerUp);
     renderer?.domElement.removeEventListener('wheel', onWheel);
-    layerButtons.forEach((button) => button.removeEventListener('click', onLayerClick));
     groupButtons.forEach((button) => button.removeEventListener('click', onGroupClick));
     reset?.removeEventListener('click', onReset);
     ownedMaterials.forEach((material) => material?.dispose?.());
@@ -904,10 +855,17 @@ function saveSession() {
   showToast('Séance enregistrée.');
 }
 function openModal(title, body, actions = '') {
-  modalRoot.innerHTML = `<div class="modal-backdrop" data-action="backdrop-close"><section class="modal" role="dialog" aria-modal="true"><div class="modal-top"><h2>${title}</h2><button class="modal-close" data-action="close-modal" aria-label="Fermer">×</button></div>${body}${actions ? `<div style="display:flex;gap:8px;margin-top:16px">${actions}</div>` : ''}</section></div>`;
-  modalRoot.querySelector('.modal')?.addEventListener('click', (event) => event.stopPropagation());
+  modalRoot.innerHTML = `<div class="modal-backdrop" data-action="backdrop-close"><section class="modal" role="dialog" aria-modal="true" aria-label="${String(title).replace(/"/g, '&quot;')}"><div class="modal-top"><h2>${title}</h2><button type="button" class="modal-close" data-action="close-modal" aria-label="Fermer la fenêtre">×</button></div>${body}${actions ? `<div class="modal-actions" style="display:flex;gap:8px;margin-top:16px">${actions}</div>` : ''}</section></div>`;
+  // Do not stop click propagation here: the app uses one delegated document
+  // click handler for modal buttons (close, delete, add to session, etc.).
+  modalRoot.querySelector('.modal-close')?.focus({ preventScroll: true });
 }
-function closeModal() { modalRoot.innerHTML = ''; }
+function closeModal() {
+  modalRoot.innerHTML = '';
+}
+document.addEventListener('keydown', (event) => {
+  if (event.key === 'Escape' && modalRoot.querySelector('.modal-backdrop')) closeModal();
+});
 function openExerciseDetail(id) {
   const exercise = allExercises().find((item) => item.id === id);
   if (!exercise) return;
