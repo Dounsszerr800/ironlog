@@ -1,5 +1,5 @@
-const CACHE_NAME = 'ironlog-shell-v4';
-const APP_FILES = ['./', './index.html', './styles.css', './app-v4.js', './manifest.json', './icon.svg', './icon-192.png', './icon-512.png', './apple-touch-icon.png', './ATTRIBUTION.md'];
+const CACHE_NAME = 'ironlog-shell-v5-anatomy';
+const APP_FILES = ['./', './index.html', './styles.css', './app-v5.js', './manifest.json', './icon.svg', './icon-192.png', './icon-512.png', './apple-touch-icon.png', './ATTRIBUTION.md'];
 
 self.addEventListener('install', (event) => {
   event.waitUntil(caches.open(CACHE_NAME).then((cache) => cache.addAll(APP_FILES)));
@@ -8,7 +8,7 @@ self.addEventListener('install', (event) => {
 
 self.addEventListener('activate', (event) => {
   event.waitUntil(
-    caches.keys().then((keys) => Promise.all(keys.filter((key) => key !== CACHE_NAME).map((key) => caches.delete(key))))
+    caches.keys().then((keys) => Promise.all(keys.filter((key) => key.startsWith('ironlog-shell-') && key !== CACHE_NAME).map((key) => caches.delete(key))))
   );
   self.clients.claim();
 });

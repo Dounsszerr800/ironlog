@@ -180,3 +180,5 @@ textarea.field { min-height: 76px; resize: vertical; }
   .muscle-status-pill { padding: 5px 7px; font-size: 8px; }
   .muscle-detail-stats span { font-size: 8px; }
 }
+
+.muscle-structure-name { margin: 4px 0 0; color: #b7b7c0; font-size: 11px; line-height: 1.35; }

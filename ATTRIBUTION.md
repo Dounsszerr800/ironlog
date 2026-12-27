@@ -14,3 +14,6 @@ Le modèle est chargé depuis le CDN jsDelivr à l’adresse :
 `https://cdn.jsdelivr.net/gh/Charleeh/ecorche@main/model/ecorche.meshopt.glb`
 
 Le code de l’application reste distinct du modèle. Toute redistribution d’une version modifiée du modèle doit respecter la licence CC BY-SA 4.0.
+
+
+IRONLOG V5 utilise les métadonnées `name`, `group` et `layer` du modèle pour classifier les structures anatomiques. Aucune géométrie du modèle n’est modifiée dans cette version.

@@ -1,14 +1,19 @@
-# IRONLOG — mise à jour V4
+# IRONLOG V5
 
-Cette archive corrige le mélange des versions qui pouvait laisser apparaître l'ancien mannequin.
+Application personnelle de suivi musculation et street workout.
 
-## Fichiers à téléverser à la racine du dépôt
+## Mise en ligne
+Importer les fichiers de cette archive à la racine du dépôt GitHub Pages et remplacer les fichiers homonymes. Le point d’entrée est `index.html`, qui charge maintenant `app-v5.js`.
 
-- `index.html` : pointe vers le nouveau fichier `app-v4.js`.
-- `app-v4.js` : application avec chargement du modèle anatomique Écorché.
-- `styles.css`, icônes, manifeste et `ATTRIBUTION.md`.
-- `service-worker.js` : cache `ironlog-shell-v4`, qui remplace l'ancien cache V3.
+## Carte musculaire V5
+- Utilise le modèle Écorché et les métadonnées anatomiques (nom, groupe, couche).
+- Sépare les trapèzes, grands dorsaux, rhomboïdes, grand rond et érecteurs du rachis.
+- Sépare les muscles des avant-bras des muscles intrinsèques des mains et des pieds.
+- Sépare adducteurs de la cuisse, tibial antérieur et fibulaires.
+- Le raycasting teste toutes les surfaces musculaires afin qu’un muscle non suivi bloque les clics traversants.
+- La sélection affiche le nom du muscle anatomique sélectionné, ainsi que son groupe suivi.
+- Les anciennes séances notées « Dos » et « Épaules » sont réparties entre les sous-groupes, sans multiplier le volume total.
 
-Téléverse tous les fichiers de cette archive à la racine de `ironlog` et valide avec **Commit changes**. L'ancien `app.js` peut rester dans le dépôt : `index.html` ne l'utilise plus.
+Les données locales sont conservées sous la même clé de stockage (`ironlog-data-v1`). Fais une sauvegarde dans Paramètres avant toute mise à jour majeure, par précaution.
 
-Le modèle anatomique 3D Écorché est récupéré depuis jsDelivr à sa première ouverture. Une connexion Internet est donc nécessaire pour cette partie. Le modèle est sous licence CC BY-SA 4.0 ; voir `ATTRIBUTION.md`.
+Le modèle nécessite une connexion Internet lors de son chargement. Voir `ATTRIBUTION.md` pour les crédits et licences.
