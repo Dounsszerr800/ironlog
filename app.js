@@ -280,8 +280,8 @@ function renderRecords() {
 }
 function muscleStatus(value) {
   if (value <= 0) return { key: 'rest', label: 'Au repos', color: RESTING_MUSCLE_COLOR };
-  if (value < 5) return { key: 'moderate', label: 'Sollicité', color: '#ff9d38' };
-  return { key: 'high', label: 'Bien travaillé', color: NON_SELECTABLE_MUSCLE_COLOR };
+  if (value < 5) return { key: 'moderate', label: 'Un peu travaillé', color: '#ffad42' };
+  return { key: 'high', label: 'Bien travaillé', color: '#c65a12' };
 }
 function muscleVolumeText(value) {
   return `${Number.isInteger(value) ? value : value.toFixed(1)} série${value === 1 ? '' : 's'} équivalente${value === 1 ? '' : 's'}`;
@@ -388,7 +388,7 @@ function renderMuscles() {
   const worked = MUSCLE_VIEW_GROUPS.filter((group) => muscleViewerValue(group.key) > 0).length;
   return `<div class="eyebrow">ANALYSE CORPORELLE</div><h1>Carte musculaire</h1><p class="page-subtitle">11 groupes sélectionnables. Les autres muscles restent visibles en rouge, sans interaction.</p>
     <div class="stats-grid muscle-summary-grid"><div class="stat-card"><div class="stat-label">Groupes sollicités</div><div class="stat-value">${worked}</div><div class="stat-foot">Cette semaine</div></div><div class="stat-card"><div class="stat-label">Groupes cliquables</div><div class="stat-value">${MUSCLE_VIEW_GROUPS.length}</div><div class="stat-foot">Sur le modèle 3D</div></div></div>
-    <div class="muscle-legend"><span><i class="legend-dot rest"></i>Pas travaillé</span><span><i class="legend-dot moderate"></i>Sollicité</span><span><i class="legend-dot high"></i>Bien travaillé / non cliquable</span></div>
+    <div class="muscle-legend"><span><i class="legend-dot rest"></i>Pas travaillé</span><span><i class="legend-dot moderate"></i>Sollicité</span><span><i class="legend-dot high"></i>Bien travaillé</span></div>
     <section class="muscle-model-card">
       <div class="muscle-model-head"><div><strong>Modèle anatomique 3D</strong><small>Toutes les couches anatomiques visibles · rotation libre à 360°</small></div><button class="muscle-reset" id="muscleReset" type="button" aria-label="Réinitialiser la rotation">↺ <span>Recentrer</span></button></div>
       <div id="muscleViewer" class="muscle-viewer" aria-label="Modèle 3D anatomique : seuls onze groupes musculaires sont sélectionnables"><div class="muscle-viewer-loading">Chargement du modèle anatomique…</div></div>
@@ -887,7 +887,7 @@ function renderBuilder() {
     <div id="builderExercises">${draft.exercises.map((item, index) => builderExerciseHTML(item, index)).join('')}</div>
     <div class="add-exercise-panel"><label class="form-label" for="exercisePicker" style="margin-top:0">Ajouter un exercice</label><div class="add-exercise-row"><select class="field" id="exercisePicker"><option value="">Choisir un mouvement…</option>${options}</select><button class="btn btn-secondary" data-action="builder-add">Ajouter</button></div><button class="section-link" data-action="add-exercise" style="margin-top:7px">＋ Créer un exercice personnalisé</button></div>
     <label class="form-label" for="draftNotes">Notes (facultatif)</label><textarea id="draftNotes" class="field" placeholder="Sensations, technique, remarques…">${esc(draft.notes)}</textarea>
-    <div class="sticky-save"><button class="btn btn-primary btn-full" data-action="save-session">Enregistrer la séance ✓</button></div>`;
+    <div class="sticky-save"><button class="btn btn-primary btn-full" data-action="save-session">Terminer la séance ✓</button></div>`;
 }
 function builderExerciseHTML(item, index) {
   const sets = item.sets.map((set, setIndex) => `<div class="set-row"><span class="set-number">${setIndex+1}</span><input aria-label="Charge en kg" type="number" min="0" step="0.5" placeholder="kg" value="${esc(set.weight)}" data-set-input="weight" data-exercise-index="${index}" data-set-index="${setIndex}"><input aria-label="Répétitions" type="number" min="0" step="1" placeholder="reps" value="${esc(set.reps)}" data-set-input="reps" data-exercise-index="${index}" data-set-index="${setIndex}"><button class="remove-set" data-action="remove-set" data-exercise-index="${index}" data-set-index="${setIndex}" aria-label="Supprimer la série">×</button></div>`).join('');
@@ -906,13 +906,13 @@ function saveSession() {
   if (!draft.date) { showToast('Choisis une date.'); return; }
   const exercises = draft.exercises.map((item) => ({ ...item, sets: item.sets.map((set) => ({ weight: Math.max(0, Number(set.weight) || 0), reps: Math.max(0, Math.floor(Number(set.reps) || 0)) })).filter((set) => set.reps > 0) })).filter((item) => item.sets.length);
   if (!exercises.length) { showToast('Ajoute au moins un exercice avec une série complétée.'); return; }
-  const session = { id: draft.id, name: cleanName, date: draft.date, category: draft.category, notes: (draft.notes || '').trim(), exercises, createdAt: new Date().toISOString() };
+  const session = { id: draft.id, name: cleanName, date: draft.date, category: draft.category, notes: (draft.notes || '').trim(), exercises, completed: true, completedAt: new Date().toISOString(), createdAt: new Date().toISOString() };
   db.sessions.push(session);
   db.sessions.sort((a,b) => b.date.localeCompare(a.date));
   saveDB();
   draft = null;
   setView('seances');
-  showToast('Séance enregistrée.');
+  showToast('Séance terminée : muscles mis à jour.');
 }
 function openModal(title, body, actions = '') {
   modalRoot.innerHTML = `<div class="modal-backdrop" data-action="backdrop-close"><section class="modal" role="dialog" aria-modal="true" aria-label="${String(title).replace(/"/g, '&quot;')}"><div class="modal-top"><h2>${title}</h2><button type="button" class="modal-close" data-action="close-modal" aria-label="Fermer la fenêtre">×</button></div>${body}${actions ? `<div class="modal-actions" style="display:flex;gap:8px;margin-top:16px">${actions}</div>` : ''}</section></div>`;

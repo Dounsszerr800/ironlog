@@ -26,3 +26,6 @@ La bibliothèque par défaut contient 36 exercices personnalisés, classés par 
 - Ajout d'un graphique de progression dans la fiche de chaque exercice.
 - Le graphique suit la charge externe maximale par séance, ou les répétitions si aucune charge n'est renseignée.
 - Historique et données locales conservés : clé de stockage `ironlog-data-v1` inchangée.
+
+
+V17 : le bouton de fin valide la séance et actualise les muscles sollicités. Les groupes musculaires utilisent maintenant une échelle orange : orange clair (un peu travaillé), orange foncé (bien travaillé). Les anciennes séances sont conservées et restent comptabilisées.

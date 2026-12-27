@@ -209,3 +209,7 @@ textarea.field { min-height: 76px; resize: vertical; }
 .progress-single { display:flex; flex-direction:column; gap:4px; padding:12px; border:1px solid var(--border); border-radius:12px; }
 .progress-single strong { color:var(--text); font-size:18px; }
 .progress-single span { color:var(--muted); font-size:10px; }
+
+/* Muscle workload scale: light orange = some work, dark orange = well worked. */
+.legend-dot.moderate { background: #ffad42; }
+.legend-dot.high { background: #c65a12; }
