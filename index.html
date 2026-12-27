@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#101010">
+  <meta name="description" content="IRONLOG — carnet personnel de musculation et street workout.">
+  <link rel="manifest" href="./manifest.json">
+  <link rel="icon" href="./icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="./apple-touch-icon.png">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <link rel="stylesheet" href="./styles.css">
+  <title>IRONLOG — Training log</title>
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <a class="brand" href="#accueil" aria-label="IRONLOG accueil">
+        <span class="brand-mark">I</span>
+        <span class="brand-name">IRON<span>LOG</span></span>
+      </a>
+      <div class="topbar-actions">
+        <span class="local-indicator"><i></i> LOCAL</span>
+        <button class="icon-btn" id="settingsBtn" aria-label="Paramètres" title="Paramètres">⚙</button>
+      </div>
+    </header>
+
+    <main id="app" class="main-content" tabindex="-1"></main>
+
+    <nav class="bottom-nav" aria-label="Navigation principale">
+      <button class="nav-item active" data-view="accueil"><span class="nav-icon">⌂</span><span>Accueil</span></button>
+      <button class="nav-item" data-view="seances"><span class="nav-icon">▤</span><span>Séances</span></button>
+      <button class="nav-item" data-view="exercices"><span class="nav-icon">✣</span><span>Exercices</span></button>
+      <button class="nav-item" data-view="records"><span class="nav-icon">♛</span><span>Records</span></button>
+      <button class="nav-item" data-view="muscles"><span class="nav-icon">◉</span><span>Muscles</span></button>
+    </nav>
+  </div>
+
+  <div id="modalRoot"></div>
+  <input id="importFile" type="file" accept="application/json,.json" hidden>
+  <script src="./app.js" defer></script>
+</body>
+</html>
