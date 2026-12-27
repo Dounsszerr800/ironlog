@@ -71,7 +71,7 @@ let toastTimer = null;
 let selectedMuscle = 'Pectoraux';
 let selectedAnatomicalStructure = null;
 let anatomyMuscleEntities = new Map();
-let currentAnatomyLayer = 'superficial muscles';
+let currentAnatomyLayer = 'complete';
 let muscleViewerCleanup = null;
 let currentWeekMuscleStats = {};
 let muscleViewerStatus = {};
@@ -351,9 +351,10 @@ function renderMuscles() {
     <div class="stats-grid muscle-summary-grid"><div class="stat-card"><div class="stat-label">Groupes sollicités</div><div class="stat-value">${worked}</div><div class="stat-foot">Cette semaine</div></div><div class="stat-card"><div class="stat-label">Groupes cliquables</div><div class="stat-value">${MUSCLE_VIEW_GROUPS.length}</div><div class="stat-foot">Sur le modèle 3D</div></div></div>
     <div class="muscle-legend"><span><i class="legend-dot rest"></i>Pas travaillé</span><span><i class="legend-dot moderate"></i>Sollicité</span><span><i class="legend-dot high"></i>Bien travaillé / non cliquable</span></div>
     <section class="muscle-model-card">
-      <div class="muscle-model-head"><div><strong>Modèle anatomique 3D</strong><small>Rotation libre à 360° · 11 groupes tactiles</small></div><button class="muscle-reset" id="muscleReset" type="button" aria-label="Réinitialiser la rotation">↺ <span>Recentrer</span></button></div>
-      <div class="muscle-layer-switch" role="group" aria-label="Couche anatomique">
-        <button type="button" data-muscle-layer="superficial muscles" aria-pressed="true">Superficiels</button>
+      <div class="muscle-model-head"><div><strong>Modèle anatomique 3D</strong><small>Corps anatomique complet · rotation libre à 360°</small></div><button class="muscle-reset" id="muscleReset" type="button" aria-label="Réinitialiser la rotation">↺ <span>Recentrer</span></button></div>
+      <div class="muscle-layer-switch" role="group" aria-label="Affichage anatomique">
+        <button type="button" data-muscle-layer="complete" aria-pressed="true">Complet</button>
+        <button type="button" data-muscle-layer="superficial muscles" aria-pressed="false">Superficiels</button>
         <button type="button" data-muscle-layer="deep muscles" aria-pressed="false">Profonds</button>
       </div>
       <div id="muscleViewer" class="muscle-viewer" aria-label="Modèle 3D anatomique : seuls onze groupes musculaires sont sélectionnables"><div class="muscle-viewer-loading">Chargement du modèle anatomique…</div></div>
@@ -361,7 +362,7 @@ function renderMuscles() {
     </section>
     <div class="muscle-group-picker-wrap"><div class="muscle-group-picker-title">UNE SÉLECTION PAR GROUPE</div><div class="muscle-group-picker" role="group" aria-label="Sélectionner un groupe musculaire">${MUSCLE_VIEW_GROUPS.map((group) => `<button type="button" data-muscle-group="${esc(group.key)}" aria-pressed="false">${esc(group.label)}</button>`).join('')}</div></div>
     <section id="muscleDetail" class="muscle-detail-card" aria-live="polite"></section>
-    <div class="notice" style="margin-top:13px">Groupes cliquables : biceps, triceps, trapèzes, grands dorsaux, ischio-jambiers, quadriceps, mollets, épaules, abdos, pectoraux et avant-bras. Tous les autres muscles restent rouges et ne peuvent pas être sélectionnés. Les couleurs vert, orange et rouge des 11 groupes suivent tes séances enregistrées.</div>`;
+    <div class="notice" style="margin-top:13px">Le mode Complet affiche les muscles superficiels, les muscles profonds et le squelette de soutien. Groupes cliquables : biceps, triceps, trapèzes, grands dorsaux, ischio-jambiers, quadriceps, mollets, épaules, abdos, pectoraux et avant-bras. Tous les autres muscles restent rouges et ne peuvent pas être sélectionnés. Les couleurs vert, orange et rouge des 11 groupes suivent tes séances enregistrées.</div>`;
 }
 
 function anatomyGroupFromName(rawName) {
@@ -416,6 +417,25 @@ function initMuscleViewer() {
   let reset = null;
   const muscleMeshes = [];
   const anatomyMeshes = [];
+  const ownedMaterials = [];
+
+  function makeOpaqueMaterial(material) {
+    const makeOne = (source) => {
+      if (!source) return source;
+      const copy = source.clone();
+      copy.transparent = false;
+      copy.opacity = 1;
+      copy.alphaTest = 0;
+      copy.depthWrite = true;
+      copy.depthTest = true;
+      copy.blending = THREE.NormalBlending;
+      copy.side = THREE.FrontSide;
+      copy.needsUpdate = true;
+      ownedMaterials.push(copy);
+      return copy;
+    };
+    return Array.isArray(material) ? material.map(makeOne) : makeOne(material);
+  }
   let dragging = false;
   let moved = false;
   let startX = 0, startY = 0, lastX = 0, lastY = 0;
@@ -498,7 +518,11 @@ function initMuscleViewer() {
     activeLayer = layer;
     currentAnatomyLayer = layer;
     anatomyMeshes.forEach((mesh) => {
-      mesh.visible = mesh.userData.ironlogLayer === activeLayer;
+      const meshLayer = mesh.userData.ironlogLayer;
+      // The skeleton (bones, cartilage, teeth and eyes) stays visible as an
+      // opaque anatomical backing in every view, so open muscle gaps do not
+      // reveal the far side of the model or the viewer background.
+      mesh.visible = meshLayer === 'skeleton' || layer === 'complete' || meshLayer === layer;
     });
     document.querySelectorAll('[data-muscle-layer]').forEach((button) => {
       button.setAttribute('aria-pressed', String(button.dataset.muscleLayer === activeLayer));
@@ -653,14 +677,24 @@ function initMuscleViewer() {
       if (node.isMesh) {
         const layer = String(meta.layer || '').toLowerCase();
         if (layer === 'skeleton' || meta.tissue) {
-          node.visible = false;
+          // Previously these structures were hidden entirely. That left real
+          // anatomical openings (sternum/ribs, vertebrae, skull, teeth and eyes)
+          // showing the far side of the model. Keep them visible and opaque as
+          // the backing anatomy beneath both muscle layers.
+          node.visible = true;
+          node.userData.ironlogLayer = 'skeleton';
+          node.userData.ironlogSelectable = false;
+          node.userData.ironlogMuscle = null;
+          node.userData.ironlogMuscleKey = null;
+          node.material = makeOpaqueMaterial(node.material);
+          anatomyMeshes.push(node);
         } else if (layer.includes('muscle')) {
           const identity = anatomyMuscleIdentity(meta, node);
           const structureName = String(meta.name || node.name || identity.rawName);
           const sourceMuscle = anatomyGroupFromName(`${meta.group || ''} ${structureName} ${node.name || ''}`);
           const selectableGroup = selectableAnatomyGroup(sourceMuscle);
           const selectionKey = selectableGroup ? `ironlog-group:${selectableGroup}` : null;
-          node.visible = layer === activeLayer;
+          node.visible = activeLayer === 'complete' || layer === activeLayer;
           node.userData.ironlogMuscle = selectableGroup;
           // Every mesh belonging to a group gets the same canonical key. This
           // deliberately merges left/right sides and individual heads/portions.
@@ -704,12 +738,19 @@ function initMuscleViewer() {
             : NON_SELECTABLE_MUSCLE_COLOR;
           node.material = new THREE.MeshStandardMaterial({
             color: initialColor,
-            roughness: 0.78,
+            roughness: 0.82,
             metalness: 0.0,
             vertexColors: Boolean(colorAttribute),
             emissive: initialColor,
-            emissiveIntensity: selectableGroup ? 0.025 : 0.035
+            emissiveIntensity: selectableGroup ? 0.025 : 0.035,
+            transparent: false,
+            opacity: 1,
+            alphaTest: 0,
+            depthWrite: true,
+            depthTest: true,
+            side: THREE.FrontSide
           });
+          ownedMaterials.push(node.material);
           muscleMeshes.push(node);
         } else {
           node.visible = false;
@@ -747,7 +788,7 @@ function initMuscleViewer() {
     layerButtons.forEach((button) => button.removeEventListener('click', onLayerClick));
     groupButtons.forEach((button) => button.removeEventListener('click', onGroupClick));
     reset?.removeEventListener('click', onReset);
-    muscleMeshes.forEach((mesh) => mesh.material?.dispose?.());
+    ownedMaterials.forEach((material) => material?.dispose?.());
     renderer?.dispose();
   };
 }

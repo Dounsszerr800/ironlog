@@ -1,30 +1,22 @@
-# IRONLOG V7 — 11 groupes musculaires sélectionnables
+# IRONLOG V9 — rendu anatomique opaque
 
-Cette mise à jour remplace les fichiers du dépôt IRONLOG existant.
+Cette version corrige le rendu du modèle 3D :
+
+- Les maillages du squelette (os, cartilages, dents et yeux) ne sont plus masqués ; ils servent de support anatomique derrière les muscles.
+- Le mode **Complet** affiche en même temps les muscles superficiels, les muscles profonds et le squelette.
+- Les modes **Superficiels** et **Profonds** restent disponibles ; le squelette de soutien demeure visible dans les deux modes.
+- Les matériaux des os et muscles sont explicitement opaques (`transparent=false`, `opacity=1`, `depthWrite=true`, `depthTest=true`).
+- Les 11 groupes cliquables, la clé de stockage locale `ironlog-data-v1`, les séances et les records sont conservés.
 
 ## Installation
-1. Extraire cette archive.
-2. Dans le dépôt GitHub `ironlog`, cliquer sur **Add file → Upload files**.
-3. Déposer les fichiers extraits à la racine du dépôt.
-4. Vérifier que `index.html`, `app.js`, `styles.css` et `service-worker.js` remplacent les versions précédentes.
-5. Cliquer sur **Commit changes**.
+1. Exporter une sauvegarde de ses données depuis les paramètres IRONLOG.
+2. Extraire cette archive.
+3. Dans le dépôt GitHub `ironlog`, cliquer sur **Add file → Upload files**.
+4. Déposer les fichiers extraits à la racine et remplacer les fichiers du même nom.
+5. Vérifier `index.html`, `app.js`, `styles.css` et `service-worker.js`, puis faire **Commit changes**.
+6. Actualiser la page publiée. Le cache passe à V9.
 
-L'entrée de l'application est `index.html`, qui charge maintenant `app.js?v=7` et `styles.css?v=7`. Le service worker utilise un nouveau nom de cache pour retirer l'ancien cache V6.
+## Limite importante du modèle source
+Le modèle Écorché comprend le squelette et les muscles, mais n'inclut pas la peau ni tous les tissus mous/organes. Réactiver le squelette et les deux couches musculaires remplit les principales ouvertures anatomiques (sternum, côtes, colonne, crâne), mais ne peut pas garantir l'absence absolue de tout vide dans les zones où le modèle source ne fournit aucune géométrie. Pour une enveloppe corporelle complètement continue, il faudrait ajouter une vraie géométrie de remplissage/peau compatible avec ce modèle, et la contrôler visuellement.
 
-## Carte musculaire
-Seuls 11 groupes sont cliquables : biceps, triceps, trapèzes, grands dorsaux, ischio-jambiers, quadriceps, mollets, épaules (deltoïdes), abdos (grand droit et obliques), pectoraux et avant-bras.
-
-Toutes les autres structures musculaires restent visibles en rouge et ne sont pas sélectionnables. Les portions reconnues comme appartenant à un groupe autorisé sont réunies sous une seule sélection, des deux côtés et sur les couches visibles. Les 11 groupes autorisés gardent le code couleur hebdomadaire vert/orange/rouge.
-
-Les autres fonctions conservent la clé de stockage locale `ironlog-data-v1`. Par précaution, exporter une sauvegarde dans les Paramètres avant une mise à jour.
-
-Le modèle Écorché est téléchargé depuis Internet ; une connexion est donc nécessaire pour afficher le modèle 3D. Voir `ATTRIBUTION.md` pour les crédits et licences.
-
-
-## V8 — Sélection unique par groupe
-
-- Un seul sélecteur visible par groupe musculaire (11 au total).
-- Un clic sur n'importe quelle portion anatomique appartenant à un groupe sélectionne ce groupe entier.
-- Les côtés gauche et droit ainsi que les chefs/portions anatomiques partagent la même clé de sélection.
-- La sélection met en évidence toutes les parties du groupe en même temps.
-- Version de cache incrémentée pour forcer le chargement des nouveaux fichiers sur mobile.
+Voir `ATTRIBUTION.md` pour les crédits et licences du modèle.

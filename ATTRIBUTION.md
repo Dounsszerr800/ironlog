@@ -17,3 +17,8 @@ Le code de l’application reste distinct du modèle. Toute redistribution d’u
 
 
 IRONLOG V5 utilise les métadonnées `name`, `group` et `layer` du modèle pour classifier les structures anatomiques. Aucune géométrie du modèle n’est modifiée dans cette version.
+
+
+## Rendu IRONLOG V9
+
+Le code de visualisation affiche désormais les structures du squelette comme support opaque derrière les muscles et réunit les couches musculaires dans le mode « Complet ». Cette modification concerne uniquement l'affichage à l'exécution ; la géométrie du modèle source n'est pas modifiée. Le modèle source ne contient pas de peau ni de l'ensemble des tissus mous.
