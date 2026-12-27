@@ -196,3 +196,16 @@ textarea.field { min-height: 76px; resize: vertical; }
 .muscle-detail-empty p { margin:8px 0 0; color:#a5a5ae; font-size:11px; line-height:1.55; }
 .muscle-structure-name { margin:5px 0 0; color:#bdbdc6; font-size:10px; line-height:1.45; }
 .muscle-viewer canvas { -webkit-tap-highlight-color:transparent; }
+
+
+/* V16 — progression par exercice */
+.progress-chart-wrap { margin: 8px 0 14px; padding: 12px; border: 1px solid var(--border); border-radius: 13px; background: rgba(255,255,255,.018); }
+.progress-chart-meta { display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:5px; color:var(--muted); font-size:10px; }
+.progress-chart-meta strong { color:var(--text); font-size:11px; }
+.progress-chart { display:block; width:100%; height:auto; overflow:visible; }
+.chart-grid { stroke:rgba(255,255,255,.10); stroke-width:1; stroke-dasharray:3 4; }
+.chart-line { fill:none; stroke:#e44b55; stroke-width:2.7; stroke-linecap:round; stroke-linejoin:round; }
+.chart-label { fill:var(--muted); font-size:9px; }
+.progress-single { display:flex; flex-direction:column; gap:4px; padding:12px; border:1px solid var(--border); border-radius:12px; }
+.progress-single strong { color:var(--text); font-size:18px; }
+.progress-single span { color:var(--muted); font-size:10px; }

@@ -20,3 +20,9 @@ Le modèle anatomique est chargé depuis Écorché à distance. Le rendu géomé
 
 ## Bibliothèque V15
 La bibliothèque par défaut contient 36 exercices personnalisés, classés par muscle principal et muscles secondaires.
+
+
+## V16 — progression par exercice
+- Ajout d'un graphique de progression dans la fiche de chaque exercice.
+- Le graphique suit la charge externe maximale par séance, ou les répétitions si aucune charge n'est renseignée.
+- Historique et données locales conservés : clé de stockage `ironlog-data-v1` inchangée.

@@ -164,6 +164,31 @@ function allRecords() {
   return [...records.values()].sort((a, b) => b.weight - a.weight || b.reps - a.reps);
 }
 function exerciseBest(id) { return allRecords().find((record) => record.exerciseId === id) || null; }
+function exerciseProgressChart(id) {
+  const points = db.sessions
+    .filter((session) => session.exercises.some((item) => item.exerciseId === id))
+    .map((session) => {
+      const item = session.exercises.find((entry) => entry.exerciseId === id);
+      const sets = item.sets || [];
+      return { date: session.date, load: Math.max(0, ...sets.map((set) => Number(set.weight) || 0)), reps: Math.max(0, ...sets.map((set) => Number(set.reps) || 0)) };
+    })
+    .sort((a, b) => a.date.localeCompare(b.date));
+  if (!points.length) return '<p class="muted" style="font-size:11px">Enregistre plusieurs séances pour voir ta progression.</p>';
+  const useReps = points.every((point) => point.load === 0);
+  const values = points.map((point) => useReps ? point.reps : point.load);
+  const unit = useReps ? 'répétitions' : 'kg de charge';
+  if (points.length === 1) return `<div class="progress-single"><strong>${values[0]} ${useReps ? 'répétitions' : 'kg'}</strong><span>Première performance enregistrée · ajoute d'autres séances pour tracer la courbe.</span></div>`;
+  const width = 320, height = 142, left = 28, right = 10, top = 12, bottom = 28;
+  const min = Math.min(...values), max = Math.max(...values);
+  const spread = Math.max(1, max - min);
+  const x = (index) => left + index * (width - left - right) / (values.length - 1);
+  const y = (value) => top + (max - value + spread * 0.12) * (height - top - bottom) / (spread * 1.24);
+  const coords = values.map((value, index) => `${x(index).toFixed(1)},${y(value).toFixed(1)}`).join(' ');
+  const dots = values.map((value, index) => `<circle cx="${x(index).toFixed(1)}" cy="${y(value).toFixed(1)}" r="3.5" fill="#e44b55"><title>${formatDate(points[index].date,{day:'numeric',month:'short',year:'numeric'})} : ${value} ${useReps ? 'reps' : 'kg'}</title></circle>`).join('');
+  const firstLabel = formatDate(points[0].date,{day:'numeric',month:'short'});
+  const lastLabel = formatDate(points.at(-1).date,{day:'numeric',month:'short'});
+  return `<div class="progress-chart-wrap"><div class="progress-chart-meta"><span>${points.length} séances suivies</span><strong>${values.at(-1)} ${useReps ? 'reps' : 'kg'} actuellement</strong></div><svg class="progress-chart" viewBox="0 0 ${width} ${height}" role="img" aria-label="Progression en ${unit} sur ${points.length} séances"><line x1="${left}" y1="${top+8}" x2="${width-right}" y2="${top+8}" class="chart-grid"/><line x1="${left}" y1="${height-bottom}" x2="${width-right}" y2="${height-bottom}" class="chart-grid"/><polyline points="${coords}" class="chart-line"/>${dots}<text x="${left}" y="${height-7}" class="chart-label">${esc(firstLabel)}</text><text x="${width-right}" y="${height-7}" text-anchor="end" class="chart-label">${esc(lastLabel)}</text></svg><p class="muted" style="font-size:9px;margin:0">${useReps ? 'Meilleur nombre de répétitions par séance.' : 'Charge externe maximale par séance, sans compter le poids du corps.'}</p></div>`;
+}
 function totalWorkoutsThisWeek() { return getWeekSessions().length; }
 function showToast(message) {
   let toast = document.querySelector('.toast');
@@ -907,7 +932,7 @@ function openExerciseDetail(id) {
   const record = exerciseBest(id);
   const history = db.sessions.flatMap((session) => session.exercises.filter((item) => item.exerciseId === id).map((item) => ({ session, item }))).sort((a,b) => b.session.date.localeCompare(a.session.date)).slice(0, 6);
   const secondary = exercise.secondary?.length ? exercise.secondary.join(', ') : 'Aucun renseigné';
-  const body = `<span class="pill">${esc(exercise.category)}</span><p style="margin:11px 0 4px">${esc(exercise.type || 'Non précisé')} · ${esc(exercise.equipment || 'Matériel non précisé')}</p><div class="detail-stat-grid"><div class="detail-stat"><span>Muscle principal</span><strong style="font-size:14px">${esc(exercise.muscle)}</strong></div><div class="detail-stat"><span>Record enregistré</span><strong>${record ? `${record.weight} kg` : '—'}</strong></div></div><p><strong style="color:var(--text)">Muscles secondaires :</strong> ${esc(secondary)}</p><div class="section-head"><h3>Historique</h3></div>${history.length ? history.map(({session,item}) => `<div class="record-row"><div><strong>${formatDate(session.date,{day:'numeric',month:'short',year:'numeric'})}</strong><small>${item.sets.length} série${item.sets.length>1?'s':''}</small></div><div class="record-value" style="font-size:13px">${Math.max(...item.sets.map(s=>s.weight))} kg</div></div>`).join('') : `<p class="muted">Aucune performance enregistrée pour cet exercice.</p>`}`;
+  const body = `<span class="pill">${esc(exercise.category)}</span><p style="margin:11px 0 4px">${esc(exercise.type || 'Non précisé')} · ${esc(exercise.equipment || 'Matériel non précisé')}</p><div class="detail-stat-grid"><div class="detail-stat"><span>Muscle principal</span><strong style="font-size:14px">${esc(exercise.muscle)}</strong></div><div class="detail-stat"><span>Record enregistré</span><strong>${record ? `${record.weight} kg` : '—'}</strong></div></div><p><strong style="color:var(--text)">Muscles secondaires :</strong> ${esc(secondary)}</p><div class="section-head"><h3>Progression</h3></div>${exerciseProgressChart(id)}<div class="section-head"><h3>Historique récent</h3></div>${history.length ? history.map(({session,item}) => `<div class="record-row"><div><strong>${formatDate(session.date,{day:'numeric',month:'short',year:'numeric'})}</strong><small>${item.sets.length} série${item.sets.length>1?'s':''}</small></div><div class="record-value" style="font-size:13px">${Math.max(...item.sets.map(s=>s.weight))} kg</div></div>`).join('') : `<p class="muted">Aucune performance enregistrée pour cet exercice.</p>`}`;
   let actions = `<button class="btn btn-primary" data-action="use-exercise" data-id="${esc(id)}">Ajouter à une séance</button>`;
   if (db.customExercises.some((item) => item.id === id)) actions += `<button class="btn btn-danger" data-action="delete-custom-exercise" data-id="${esc(id)}">Supprimer</button>`;
   openModal(esc(exercise.name), body, actions);
