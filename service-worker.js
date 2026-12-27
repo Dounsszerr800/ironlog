@@ -1,5 +1,5 @@
-const CACHE_NAME = 'ironlog-shell-v5-anatomy';
-const APP_FILES = ['./', './index.html', './styles.css', './app-v5.js', './manifest.json', './icon.svg', './icon-192.png', './icon-512.png', './apple-touch-icon.png', './ATTRIBUTION.md'];
+const CACHE_NAME = 'ironlog-shell-v6-individual-muscles';
+const APP_FILES = ['./', './index.html', './styles.css', './styles.css?v=6', './app.js', './app.js?v=6', './manifest.json', './icon.svg', './icon-192.png', './icon-512.png', './apple-touch-icon.png', './ATTRIBUTION.md'];
 
 self.addEventListener('install', (event) => {
   event.waitUntil(caches.open(CACHE_NAME).then((cache) => cache.addAll(APP_FILES)));

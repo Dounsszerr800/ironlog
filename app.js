@@ -3,28 +3,32 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 
 const STORAGE_KEY = 'ironlog-data-v1';
-const MUSCLES = ['Pectoraux', 'Dos', 'Épaules', 'Biceps', 'Triceps', 'Avant-bras', 'Abdominaux', 'Lombaires', 'Fessiers', 'Quadriceps', 'Adducteurs', 'Ischio-jambiers', 'Mollets'];
+const MUSCLES = ['Pectoraux', 'Deltoïdes', 'Coiffe des rotateurs', 'Trapèzes', 'Grands dorsaux', 'Rhomboïdes', 'Grand rond', 'Dentelé antérieur', 'Biceps', 'Triceps', 'Avant-bras', 'Mains', 'Abdominaux', 'Obliques', 'Lombaires', 'Érecteurs du rachis', 'Fessiers', 'Quadriceps', 'Adducteurs', 'Ischio-jambiers', 'Mollets', 'Tibial antérieur', 'Fibulaires', 'Pieds'];
+const LEGACY_MUSCLE_ALIASES = {
+  'Dos': ['Grands dorsaux', 'Trapèzes', 'Rhomboïdes', 'Érecteurs du rachis'],
+  'Épaules': ['Deltoïdes', 'Coiffe des rotateurs']
+};
 
 const DEFAULT_EXERCISES = [
   { id: 'bench-press', name: 'Développé couché', category: 'Salle', muscle: 'Pectoraux', secondary: ['Triceps', 'Épaules'], equipment: 'Barre', type: 'Force' },
   { id: 'incline-bench', name: 'Développé incliné haltères', category: 'Salle', muscle: 'Pectoraux', secondary: ['Triceps', 'Épaules'], equipment: 'Haltères', type: 'Hypertrophie' },
   { id: 'push-up', name: 'Pompes', category: 'Street workout', muscle: 'Pectoraux', secondary: ['Triceps', 'Épaules'], equipment: 'Poids du corps', type: 'Endurance' },
   { id: 'weighted-dips', name: 'Dips', category: 'Street workout', muscle: 'Pectoraux', secondary: ['Triceps', 'Épaules'], equipment: 'Barres parallèles', type: 'Force' },
-  { id: 'pull-up', name: 'Tractions pronation', category: 'Street workout', muscle: 'Dos', secondary: ['Biceps', 'Avant-bras'], equipment: 'Barre de traction', type: 'Force' },
-  { id: 'chin-up', name: 'Tractions supination', category: 'Street workout', muscle: 'Dos', secondary: ['Biceps', 'Avant-bras'], equipment: 'Barre de traction', type: 'Force' },
-  { id: 'barbell-row', name: 'Rowing barre', category: 'Salle', muscle: 'Dos', secondary: ['Biceps', 'Avant-bras'], equipment: 'Barre', type: 'Force' },
-  { id: 'lat-pulldown', name: 'Tirage vertical', category: 'Salle', muscle: 'Dos', secondary: ['Biceps'], equipment: 'Poulie', type: 'Hypertrophie' },
-  { id: 'muscle-up', name: 'Muscle-up', category: 'Street workout', muscle: 'Dos', secondary: ['Épaules', 'Triceps', 'Biceps'], equipment: 'Barre de traction', type: 'Explosivité' },
-  { id: 'overhead-press', name: 'Développé militaire', category: 'Salle', muscle: 'Épaules', secondary: ['Triceps'], equipment: 'Barre ou haltères', type: 'Force' },
-  { id: 'lateral-raise', name: 'Élévations latérales', category: 'Salle', muscle: 'Épaules', secondary: [], equipment: 'Haltères', type: 'Hypertrophie' },
-  { id: 'handstand-pushup', name: 'Pompes en équilibre', category: 'Street workout', muscle: 'Épaules', secondary: ['Triceps'], equipment: 'Poids du corps', type: 'Force' },
+  { id: 'pull-up', name: 'Tractions pronation', category: 'Street workout', muscle: 'Grands dorsaux', secondary: ['Biceps', 'Avant-bras', 'Trapèzes'], equipment: 'Barre de traction', type: 'Force' },
+  { id: 'chin-up', name: 'Tractions supination', category: 'Street workout', muscle: 'Grands dorsaux', secondary: ['Biceps', 'Avant-bras'], equipment: 'Barre de traction', type: 'Force' },
+  { id: 'barbell-row', name: 'Rowing barre', category: 'Salle', muscle: 'Grands dorsaux', secondary: ['Trapèzes', 'Rhomboïdes', 'Biceps'], equipment: 'Barre', type: 'Force' },
+  { id: 'lat-pulldown', name: 'Tirage vertical', category: 'Salle', muscle: 'Grands dorsaux', secondary: ['Biceps'], equipment: 'Poulie', type: 'Hypertrophie' },
+  { id: 'muscle-up', name: 'Muscle-up', category: 'Street workout', muscle: 'Grands dorsaux', secondary: ['Deltoïdes', 'Triceps', 'Biceps'], equipment: 'Barre de traction', type: 'Explosivité' },
+  { id: 'overhead-press', name: 'Développé militaire', category: 'Salle', muscle: 'Deltoïdes', secondary: ['Triceps'], equipment: 'Barre ou haltères', type: 'Force' },
+  { id: 'lateral-raise', name: 'Élévations latérales', category: 'Salle', muscle: 'Deltoïdes', secondary: [], equipment: 'Haltères', type: 'Hypertrophie' },
+  { id: 'handstand-pushup', name: 'Pompes en équilibre', category: 'Street workout', muscle: 'Deltoïdes', secondary: ['Triceps'], equipment: 'Poids du corps', type: 'Force' },
   { id: 'biceps-curl', name: 'Curl haltères', category: 'Salle', muscle: 'Biceps', secondary: ['Avant-bras'], equipment: 'Haltères', type: 'Hypertrophie' },
   { id: 'hammer-curl', name: 'Curl marteau', category: 'Salle', muscle: 'Biceps', secondary: ['Avant-bras'], equipment: 'Haltères', type: 'Hypertrophie' },
   { id: 'triceps-pushdown', name: 'Extension triceps poulie', category: 'Salle', muscle: 'Triceps', secondary: [], equipment: 'Poulie', type: 'Hypertrophie' },
   { id: 'squat', name: 'Squat barre', category: 'Salle', muscle: 'Quadriceps', secondary: ['Fessiers', 'Abdominaux'], equipment: 'Barre', type: 'Force' },
   { id: 'bulgarian-squat', name: 'Fente bulgare', category: 'Salle', muscle: 'Quadriceps', secondary: ['Fessiers'], equipment: 'Haltères', type: 'Hypertrophie' },
   { id: 'pistol-squat', name: 'Pistol squat', category: 'Street workout', muscle: 'Quadriceps', secondary: ['Fessiers', 'Abdominaux'], equipment: 'Poids du corps', type: 'Force' },
-  { id: 'deadlift', name: 'Soulevé de terre', category: 'Salle', muscle: 'Ischio-jambiers', secondary: ['Fessiers', 'Dos', 'Lombaires', 'Avant-bras'], equipment: 'Barre', type: 'Force' },
+  { id: 'deadlift', name: 'Soulevé de terre', category: 'Salle', muscle: 'Ischio-jambiers', secondary: ['Fessiers', 'Érecteurs du rachis', 'Trapèzes', 'Avant-bras'], equipment: 'Barre', type: 'Force' },
   { id: 'leg-curl', name: 'Leg curl', category: 'Salle', muscle: 'Ischio-jambiers', secondary: [], equipment: 'Machine', type: 'Hypertrophie' },
   { id: 'hip-thrust', name: 'Hip thrust', category: 'Salle', muscle: 'Fessiers', secondary: ['Ischio-jambiers'], equipment: 'Barre ou machine', type: 'Hypertrophie' },
   { id: 'calf-raise', name: 'Mollets debout', category: 'Salle', muscle: 'Mollets', secondary: [], equipment: 'Machine ou haltères', type: 'Hypertrophie' },
@@ -49,6 +53,9 @@ let exerciseFilter = 'Tous';
 let draft = null;
 let toastTimer = null;
 let selectedMuscle = 'Pectoraux';
+let selectedAnatomicalStructure = null;
+let anatomyMuscleEntities = new Map();
+let currentAnatomyLayer = 'superficial muscles';
 let muscleViewerCleanup = null;
 let currentWeekMuscleStats = {};
 let muscleViewerStatus = {};
@@ -103,10 +110,15 @@ function sessionVolume(session) {
 }
 function effectiveMuscleStats(sessions) {
   const totals = Object.fromEntries(MUSCLES.map((muscle) => [muscle, 0]));
+  const addVolume = (muscle, amount) => {
+    const targets = LEGACY_MUSCLE_ALIASES[muscle] || [muscle];
+    const sharedAmount = LEGACY_MUSCLE_ALIASES[muscle] ? amount / targets.length : amount;
+    targets.forEach((target) => { if (totals[target] !== undefined) totals[target] += sharedAmount; });
+  };
   sessions.forEach((session) => session.exercises.forEach((item) => {
     const count = item.sets.length;
-    if (totals[item.muscle] !== undefined) totals[item.muscle] += count;
-    (item.secondary || []).forEach((muscle) => { if (totals[muscle] !== undefined) totals[muscle] += count * 0.5; });
+    addVolume(item.muscle, count);
+    (item.secondary || []).forEach((muscle) => addVolume(muscle, count * 0.5));
   }));
   return totals;
 }
@@ -222,49 +234,134 @@ function muscleStatus(value) {
 function muscleVolumeText(value) {
   return `${Number.isInteger(value) ? value : value.toFixed(1)} série${value === 1 ? '' : 's'} équivalente${value === 1 ? '' : 's'}`;
 }
-function updateMuscleDetail(muscle) {
-  selectedMuscle = muscle;
+function cleanAnatomyName(rawName) {
+  return String(rawName || '')
+    .replace(/[_-]+/g, ' ')
+    .replace(/^(left|right|midline)\s+/i, '')
+    .replace(/\s*\(\d+\)$/i, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+function anatomyStructureLabel(rawName) {
+  if (!rawName) return 'Choisis un muscle sur le modèle';
+  const clean = cleanAnatomyName(rawName);
+  const name = clean.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, ' ');
+  const labels = [
+    [/pectoralis major/, 'Grand pectoral'], [/pectoralis minor/, 'Petit pectoral'],
+    [/latissimus dorsi/, 'Grand dorsal'], [/trapezius/, 'Trapèze'],
+    [/rhomboid major/, 'Rhomboïde majeur'], [/rhomboid minor/, 'Rhomboïde mineur'],
+    [/teres major/, 'Grand rond'], [/teres minor/, 'Petit rond'],
+    [/serratus anterior/, 'Dentelé antérieur'], [/serratus posterior superior/, 'Dentelé postérieur supérieur'], [/serratus posterior inferior/, 'Dentelé postérieur inférieur'],
+    [/deltoid/, 'Deltoïde'], [/supraspinatus/, 'Supra-épineux'], [/infraspinatus/, 'Infra-épineux'], [/subscapularis/, 'Subscapulaire'],
+    [/biceps brachii/, 'Biceps brachial'], [/triceps brachii/, 'Triceps brachial'], [/brachialis/, 'Brachial'], [/brachioradialis/, 'Brachio-radial'],
+    [/pronator teres/, 'Rond pronateur'], [/pronator quadratus/, 'Carré pronateur'], [/supinator/, 'Supinateur'],
+    [/flexor carpi radialis/, 'Fléchisseur radial du carpe'], [/flexor carpi ulnaris/, 'Fléchisseur ulnaire du carpe'], [/palmaris longus/, 'Long palmaire'],
+    [/extensor carpi radialis longus/, 'Long extenseur radial du carpe'], [/extensor carpi radialis brevis/, 'Court extenseur radial du carpe'], [/extensor carpi ulnaris/, 'Extenseur ulnaire du carpe'],
+    [/rectus abdominis/, 'Droit de l’abdomen'], [/external oblique/, 'Oblique externe'], [/internal oblique/, 'Oblique interne'], [/transversus abdominis/, 'Transverse de l’abdomen'],
+    [/erector spinae/, 'Érecteurs du rachis'], [/iliocostalis/, 'Ilio-costal'], [/longissimus/, 'Longissimus'], [/spinalis/, 'Épineux'], [/multifidus/, 'Multifide'], [/quadratus lumborum/, 'Carré des lombes'],
+    [/gluteus maximus/, 'Grand fessier'], [/gluteus medius/, 'Moyen fessier'], [/gluteus minimus/, 'Petit fessier'],
+    [/adductor magnus/, 'Grand adducteur'], [/adductor longus/, 'Long adducteur'], [/adductor brevis/, 'Court adducteur'], [/gracilis/, 'Gracile'], [/pectineus/, 'Pectiné'],
+    [/rectus femoris/, 'Droit fémoral'], [/vastus lateralis/, 'Vaste latéral'], [/vastus medialis/, 'Vaste médial'], [/vastus intermedius/, 'Vaste intermédiaire'],
+    [/biceps femoris/, 'Biceps fémoral'], [/semitendinosus/, 'Semi-tendineux'], [/semimembranosus/, 'Semi-membraneux'],
+    [/gastrocnemius/, 'Gastrocnémien'], [/soleus/, 'Soléaire'], [/plantaris/, 'Plantaire'], [/tibialis anterior/, 'Tibial antérieur'], [/tibialis posterior/, 'Tibial postérieur'],
+    [/fibularis longus|peroneus longus/, 'Long fibulaire'], [/fibularis brevis|peroneus brevis/, 'Court fibulaire'], [/fibularis tertius|peroneus tertius/, 'Troisième fibulaire'],
+    [/psoas major/, 'Grand psoas'], [/iliacus/, 'Iliaque'], [/sternocleidomastoid/, 'Sterno-cléido-mastoïdien'],
+    [/masseter/, 'Masséter'], [/temporalis/, 'Temporal']
+  ];
+  const match = labels.find(([pattern]) => pattern.test(name));
+  if (match) return match[1];
+  return clean.replace(/\b\w/g, (letter) => letter.toLocaleUpperCase('fr-FR'));
+}
+function anatomyMuscleIdentity(meta, node) {
+  const rawName = String(meta.group || meta.name || node.name || 'Muscle');
+  const cleanName = cleanAnatomyName(rawName);
+  const normalized = cleanName.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9 ]/g, '').replace(/\s+/g, ' ').trim();
+  const rawSide = String(meta.side || (String(meta.name || node.name || '').match(/^(left|right|midline)\s+/i) || [])[1] || '').toLowerCase();
+  return {
+    key: normalized || `muscle-${node.id}`,
+    label: anatomyStructureLabel(cleanName),
+    rawName: cleanName,
+    side: rawSide
+  };
+}
+function updateMuscleDetail(muscle, entityKey = null) {
+  selectedMuscle = muscle || null;
+  selectedAnatomicalStructure = entityKey;
   const host = document.getElementById('muscleDetail');
   if (!host) return;
-  const value = currentWeekMuscleStats[muscle] || 0;
+  const entity = entityKey ? anatomyMuscleEntities.get(entityKey) : null;
+  const trackedMuscle = muscle || entity?.trackingGroup || null;
+  const value = trackedMuscle ? (currentWeekMuscleStats[trackedMuscle] || 0) : 0;
   const status = muscleStatus(value);
-  host.innerHTML = `<div class="muscle-detail-head"><div><div class="eyebrow">MUSCLE SÉLECTIONNÉ</div><h2>${esc(muscle)}</h2></div><span class="muscle-status-pill" style="--muscle-status:${status.color}"><i></i>${status.label}</span></div><div class="muscle-detail-stats"><div><strong>${Number.isInteger(value) ? value : value.toFixed(1)}</strong><span>Séries équivalentes cette semaine</span></div><div><strong>${value > 0 ? 'Oui' : 'Non'}</strong><span>Sollicité depuis lundi</span></div></div><p class="muted muscle-detail-note">Les exercices principaux comptent pour 1 série et les muscles secondaires pour 0,5. C'est un indicateur de suivi, pas une mesure médicale de fatigue.</p>`;
+  if (!entity) {
+    host.innerHTML = `<div class="muscle-detail-empty"><div class="eyebrow">SÉLECTION ANATOMIQUE</div><h2>Touche un muscle sur le modèle</h2><p>Un clic sélectionne le muscle complet. Les parties gauche et droite, ainsi que les morceaux techniques d'un même muscle, sont réunis sous une seule sélection.</p></div>`;
+  } else {
+    const sideText = entity.sides.has('left') && entity.sides.has('right') ? 'Côté gauche et droit' : entity.sides.has('left') ? 'Côté gauche' : entity.sides.has('right') ? 'Côté droit' : 'Muscle médian';
+    const trackingText = trackedMuscle ? `Suivi via : ${trackedMuscle}` : 'Pas encore relié à un exercice de ta bibliothèque';
+    host.innerHTML = `<div class="muscle-detail-head"><div><div class="eyebrow">MUSCLE SÉLECTIONNÉ</div><h2>${esc(entity.label)}</h2><p class="muscle-structure-name">${esc(sideText)} · ${esc(trackingText)}</p></div><span class="muscle-status-pill" style="--muscle-status:${status.color}"><i></i>${status.label}</span></div><div class="muscle-detail-stats"><div><strong>${Number.isInteger(value) ? value : value.toFixed(1)}</strong><span>Séries équivalentes cette semaine</span></div><div><strong>${value > 0 ? 'Oui' : 'Non'}</strong><span>Sollicité depuis lundi</span></div></div><p class="muted muscle-detail-note">Une sélection représente un muscle anatomique complet, même si le modèle contient plusieurs surfaces pour ce muscle. Le calcul du volume utilise le groupe d'exercices associé.</p>`;
+  }
   muscleViewerRefresh?.();
 }
 function renderMuscles() {
   currentWeekMuscleStats = effectiveMuscleStats(getWeekSessions());
   muscleViewerStatus = Object.fromEntries(MUSCLES.map((muscle) => [muscle, muscleStatus(currentWeekMuscleStats[muscle] || 0)]));
   const worked = Object.entries(currentWeekMuscleStats).filter(([, value]) => value > 0).length;
-  return `<div class="eyebrow">ANALYSE CORPORELLE</div><h1>Carte musculaire</h1><p class="page-subtitle">Visualise les muscles sollicités cette semaine. Fais tourner le modèle pour voir tout le corps.</p>
+  return `<div class="eyebrow">ANALYSE CORPORELLE</div><h1>Carte musculaire</h1><p class="page-subtitle">Un seul corps anatomique en 3D, à faire tourner à 360°. Chaque muscle se sélectionne individuellement en un clic.</p>
     <div class="stats-grid muscle-summary-grid"><div class="stat-card"><div class="stat-label">Groupes sollicités</div><div class="stat-value">${worked}</div><div class="stat-foot">Cette semaine</div></div><div class="stat-card"><div class="stat-label">Groupes suivis</div><div class="stat-value">${MUSCLES.length}</div><div class="stat-foot">Dans ton suivi</div></div></div>
     <div class="muscle-legend"><span><i class="legend-dot rest"></i>Au repos</span><span><i class="legend-dot moderate"></i>Sollicité</span><span><i class="legend-dot high"></i>Bien travaillé</span></div>
     <section class="muscle-model-card">
-      <div class="muscle-model-head"><div><strong>Modèle anatomique 3D</strong><small>Rotation libre à 360°</small></div><button class="muscle-reset" id="muscleReset" type="button" aria-label="Réinitialiser la rotation">↺ <span>Recentrer</span></button></div>
-      <div id="muscleViewer" class="muscle-viewer" aria-label="Modèle 3D du corps humain, à faire tourner avec le doigt ou la souris"><div class="muscle-viewer-loading">Chargement du modèle 3D…</div></div>
-      <div class="muscle-viewer-foot"><span id="muscleOrientation">VUE AVANT</span><span>Glisse pour faire tourner</span></div>
+      <div class="muscle-model-head"><div><strong>Modèle anatomique 3D</strong><small>Rotation libre à 360° · sélection muscle par muscle</small></div><button class="muscle-reset" id="muscleReset" type="button" aria-label="Réinitialiser la rotation">↺ <span>Recentrer</span></button></div>
+      <div class="muscle-layer-switch" role="group" aria-label="Couche anatomique">
+        <button type="button" data-muscle-layer="superficial muscles" aria-pressed="true">Superficiels</button>
+        <button type="button" data-muscle-layer="deep muscles" aria-pressed="false">Profonds</button>
+      </div>
+      <div id="muscleViewer" class="muscle-viewer" aria-label="Modèle 3D anatomique à faire tourner et sélectionner muscle par muscle"><div class="muscle-viewer-loading">Chargement du modèle anatomique…</div></div>
+      <div class="muscle-viewer-foot"><span id="muscleOrientation">VUE AVANT</span><span>Glisse pour tourner · touche un muscle</span></div>
     </section>
     <section id="muscleDetail" class="muscle-detail-card" aria-live="polite"></section>
-    <div class="notice" style="margin-top:13px">La couleur est calculée à partir des séries enregistrées cette semaine : 0 = vert, moins de 5 séries équivalentes = orange, 5 ou plus = rouge. Les muscles secondaires comptent pour moitié. Appuie sur une zone du modèle pour afficher son détail.</div>`;
+    <div class="notice" style="margin-top:13px">Vert : aucun travail enregistré · orange : travail modéré · rouge : volume plus important. Passe sur « Profonds » pour sélectionner les muscles situés sous les muscles superficiels. Le modèle est une représentation anatomique pédagogique, pas un outil médical.</div>`;
 }
 function anatomyGroupFromName(rawName) {
-  const name = String(rawName || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, ' ');
+  const name = String(rawName || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, ' ')
+    .replace(/[_-]+/g, ' ').replace(/\s+/g, ' ').trim();
   const has = (pattern) => pattern.test(name);
-  if (has(/adductor/)) return 'Adducteurs';
+
+  // Main/pied are deliberately checked before the forearm and adductor rules.
+  // This prevents hand and foot adductors/intrinsic muscles being mistaken for thigh muscles.
+  if (has(/adductor hallucis|abductor hallucis|flexor hallucis brevis|extensor hallucis brevis|quadratus plantae|lumbrical(?:s)? of (?:the )?foot|plantar interossei|dorsal interossei of (?:the )?foot|flexor digitorum brevis|abductor digiti minimi of (?:the )?foot|foot intrinsic|plantar muscles/)) return 'Pieds';
+  if (has(/adductor pollicis|opponens pollicis|abductor pollicis brevis|flexor pollicis brevis|palmar interossei|dorsal interossei of (?:the )?hand|lumbrical(?:s)? of (?:the )?hand|thenar|hypothenar|palmaris brevis|hand intrinsic|abductor digiti minimi of (?:the )?hand/)) return 'Mains';
+
+  // Thigh adductors only: do not use the broad word "adductor" by itself.
+  if (has(/adductor (?:magnus|longus|brevis|minimus)|pectineus|gracilis/)) return 'Adducteurs';
+
+  if (has(/gastrocnemius|soleus|plantaris|triceps surae|tibialis posterior|flexor digitorum longus|flexor hallucis longus/)) return 'Mollets';
+  if (has(/tibialis anterior|extensor digitorum longus|extensor hallucis longus/)) return 'Tibial antérieur';
+  if (has(/fibularis|peroneus/)) return 'Fibulaires';
+
   if (has(/biceps femoris|semitendinosus|semimembranosus|hamstring/)) return 'Ischio-jambiers';
-  if (has(/gastrocnemius|soleus|tibialis|fibularis|peroneus|plantaris|triceps surae/)) return 'Mollets';
   if (has(/quadriceps|vastus|rectus femoris/)) return 'Quadriceps';
   if (has(/gluteus|gluteal/)) return 'Fessiers';
-  if (has(/rectus abdominis|transversus abdominis|oblique|pyramidalis/)) return 'Abdominaux';
-  if (has(/quadratus lumborum|multifidus|erector spinae|iliocostalis|longissimus|spinalis|rotatores|interspinales|psoas|iliopsoas/)) return 'Lombaires';
-  if (has(/pectoralis|serratus anterior/)) return 'Pectoraux';
-  if (has(/deltoid|supraspinatus|infraspinatus|teres minor|subscapularis|rotator cuff/)) return 'Épaules';
-  if (has(/trapezius|latissimus dorsi|rhomboid|teres major|serratus posterior/)) return 'Dos';
+
+  if (has(/latissimus dorsi/)) return 'Grands dorsaux';
+  if (has(/trapezius/)) return 'Trapèzes';
+  if (has(/rhomboid/)) return 'Rhomboïdes';
+  if (has(/teres major/)) return 'Grand rond';
+  if (has(/serratus anterior/)) return 'Dentelé antérieur';
+  if (has(/erector spinae|iliocostalis|longissimus|spinalis|serratus posterior/)) return 'Érecteurs du rachis';
+  if (has(/quadratus lumborum|multifidus|rotatores|interspinales|psoas|iliopsoas/)) return 'Lombaires';
+
+  if (has(/rectus abdominis|transversus abdominis|pyramidalis/)) return 'Abdominaux';
+  if (has(/external oblique|internal oblique|obliquus/)) return 'Obliques';
+  if (has(/pectoralis/)) return 'Pectoraux';
+  if (has(/deltoid/)) return 'Deltoïdes';
+  if (has(/supraspinatus|infraspinatus|teres minor|subscapularis|rotator cuff/)) return 'Coiffe des rotateurs';
   if (has(/triceps brachii|anconeus/)) return 'Triceps';
   if (has(/biceps brachii|brachialis|coracobrachialis/)) return 'Biceps';
-  if (has(/brachioradialis|pronator|supinator|flexor carpi|extensor carpi|palmaris|flexor digitorum|extensor digitorum|lumbrical|interossei|thenar|hypothenar/)) return 'Avant-bras';
+
+  // Forearm muscles only. Intrinsic hand muscles are handled above and are not included here.
+  if (has(/brachioradialis|pronator|supinator|flexor carpi|extensor carpi|palmaris longus|flexor digitorum (?:superficialis|profundus)|extensor digitorum(?! brevis)|extensor indicis|extensor digiti minimi|flexor pollicis longus|abductor pollicis longus|extensor pollicis/)) return 'Avant-bras';
   return null;
 }
-
 function initMuscleViewer() {
   const mount = document.getElementById('muscleViewer');
   if (!mount) return;
@@ -274,22 +371,19 @@ function initMuscleViewer() {
   let resizeObserver = null;
   let body = null;
   let reset = null;
-  let muscleMeshes = [];
-  let selectedMaterials = [];
+  const muscleMeshes = [];
+  const anatomyMeshes = [];
   let dragging = false;
   let moved = false;
-  let startX = 0;
-  let startY = 0;
-  let lastX = 0;
-  let lastY = 0;
-  let velocityY = 0;
-  let velocityX = 0;
+  let startX = 0, startY = 0, lastX = 0, lastY = 0;
+  let velocityY = 0, velocityX = 0;
   let modelReady = false;
+  let activeLayer = currentAnatomyLayer;
   const raycaster = new THREE.Raycaster();
   const pointer = new THREE.Vector2();
   const scene = new THREE.Scene();
-  const camera = new THREE.PerspectiveCamera(36, 1, 0.1, 100);
-  camera.position.set(0, 0.1, 7.1);
+  const camera = new THREE.PerspectiveCamera(33, 1, 0.1, 100);
+  camera.position.set(0, 0.05, 6.6);
   camera.lookAt(0, 0, 0);
 
   try {
@@ -297,7 +391,7 @@ function initMuscleViewer() {
   } catch (error) {
     console.warn('WebGL indisponible :', error);
     mount.innerHTML = '<div class="muscle-viewer-loading">Ce téléphone ou ce navigateur ne permet pas de lancer le modèle 3D. Essaie avec Chrome ou Safari à jour.</div>';
-    updateMuscleDetail(selectedMuscle);
+    updateMuscleDetail(null, null);
     return;
   }
 
@@ -305,7 +399,7 @@ function initMuscleViewer() {
   renderer.setClearColor(0x000000, 0);
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.15;
+  renderer.toneMappingExposure = 1.12;
   renderer.domElement.setAttribute('aria-hidden', 'true');
   renderer.domElement.style.touchAction = 'none';
   mount.innerHTML = '';
@@ -313,17 +407,17 @@ function initMuscleViewer() {
 
   const loading = document.createElement('div');
   loading.className = 'muscle-viewer-loading viewer-overlay';
-  loading.textContent = 'Chargement du modèle anatomique détaillé…';
+  loading.textContent = 'Chargement du corps anatomique détaillé…';
   mount.appendChild(loading);
 
-  scene.add(new THREE.HemisphereLight(0xe4e9f2, 0x25252b, 2.0));
-  const keyLight = new THREE.DirectionalLight(0xffffff, 3.0);
+  scene.add(new THREE.HemisphereLight(0xfff0e9, 0x29232a, 1.75));
+  const keyLight = new THREE.DirectionalLight(0xffffff, 3.1);
   keyLight.position.set(3.8, 5.2, 7);
   scene.add(keyLight);
-  const rimLight = new THREE.DirectionalLight(0xb4bfd2, 1.7);
+  const rimLight = new THREE.DirectionalLight(0xffc7ba, 1.55);
   rimLight.position.set(-4.5, 1.4, -4.5);
   scene.add(rimLight);
-  const fillLight = new THREE.DirectionalLight(0xffffff, 0.85);
+  const fillLight = new THREE.DirectionalLight(0xffffff, 0.9);
   fillLight.position.set(-4, -2.5, 5);
   scene.add(fillLight);
 
@@ -340,27 +434,49 @@ function initMuscleViewer() {
 
   function refreshColors() {
     muscleMeshes.forEach((mesh) => {
-      const muscle = mesh.userData.ironlogMuscle;
-      if (!muscle || !mesh.material) return;
-      const status = muscleViewerStatus[muscle] || muscleStatus(0);
+      const trackedMuscle = mesh.userData.ironlogMuscle || null;
+      const status = trackedMuscle ? (muscleViewerStatus[trackedMuscle] || muscleStatus(0)) : muscleStatus(0);
       const color = new THREE.Color(status.color);
-      const selected = muscle === selectedMuscle;
-      if (selected) color.lerp(new THREE.Color('#ffffff'), 0.16);
-      mesh.material.color.copy(color);
-      mesh.material.emissive.set(status.color);
-      mesh.material.emissiveIntensity = selected ? 0.11 : 0.018;
+      const selected = Boolean(selectedAnatomicalStructure) && mesh.userData.ironlogMuscleKey === selectedAnatomicalStructure;
+      if (selected) color.lerp(new THREE.Color('#ffffff'), 0.2);
+      if (mesh.material) {
+        mesh.material.color.copy(color);
+        mesh.material.emissive.set(status.color);
+        mesh.material.emissiveIntensity = selected ? 0.16 : 0.025;
+      }
     });
   }
   muscleViewerRefresh = refreshColors;
 
+  function setLayer(layer) {
+    activeLayer = layer;
+    currentAnatomyLayer = layer;
+    anatomyMeshes.forEach((mesh) => {
+      mesh.visible = mesh.userData.ironlogLayer === activeLayer;
+    });
+    document.querySelectorAll('[data-muscle-layer]').forEach((button) => {
+      button.setAttribute('aria-pressed', String(button.dataset.muscleLayer === activeLayer));
+    });
+    if (selectedAnatomicalStructure) {
+      const selectedEntity = anatomyMuscleEntities.get(selectedAnatomicalStructure);
+      if (!selectedEntity || !selectedEntity.meshes.some((mesh) => mesh.visible)) updateMuscleDetail(null, null);
+    }
+    refreshColors();
+  }
+
   function selectFromPointer(event) {
     if (!modelReady) return;
     const rect = renderer.domElement.getBoundingClientRect();
+    if (!rect.width || !rect.height) return;
     pointer.x = ((event.clientX - rect.left) / rect.width) * 2 - 1;
     pointer.y = -((event.clientY - rect.top) / rect.height) * 2 + 1;
     raycaster.setFromCamera(pointer, camera);
-    const hit = raycaster.intersectObjects(muscleMeshes, false).find((item) => item.object.userData.ironlogMuscle);
-    if (hit) updateMuscleDetail(hit.object.userData.ironlogMuscle);
+    // Only visible surfaces participate: hidden layers cannot steal the tap from the muscle in front.
+    const visibleMeshes = anatomyMeshes.filter((mesh) => mesh.visible);
+    const hit = raycaster.intersectObjects(visibleMeshes, false)[0];
+    if (hit?.object.userData.ironlogMuscleKey) {
+      updateMuscleDetail(hit.object.userData.ironlogMuscle || null, hit.object.userData.ironlogMuscleKey);
+    }
   }
 
   const onPointerDown = (event) => {
@@ -379,9 +495,9 @@ function initMuscleViewer() {
     const dy = event.clientY - lastY;
     if (Math.abs(event.clientX - startX) + Math.abs(event.clientY - startY) > 5) moved = true;
     body.rotation.y += dx * 0.009;
-    body.rotation.x = Math.max(-0.25, Math.min(0.25, body.rotation.x + dy * 0.0035));
-    velocityY = dx * 0.00085;
-    velocityX = dy * 0.00025;
+    body.rotation.x = Math.max(-0.2, Math.min(0.2, body.rotation.x + dy * 0.003));
+    velocityY = dx * 0.0008;
+    velocityX = dy * 0.00022;
     lastX = event.clientX;
     lastY = event.clientY;
     updateOrientation();
@@ -390,12 +506,12 @@ function initMuscleViewer() {
     if (!dragging) return;
     dragging = false;
     renderer.domElement.classList.remove('is-dragging');
-    renderer.domElement.releasePointerCapture?.(event.pointerId);
+    try { renderer.domElement.releasePointerCapture?.(event.pointerId); } catch {}
     if (!moved) selectFromPointer(event);
   };
   const onWheel = (event) => {
     event.preventDefault();
-    camera.position.z = THREE.MathUtils.clamp(camera.position.z + event.deltaY * 0.004, 4.8, 10.5);
+    camera.position.z = THREE.MathUtils.clamp(camera.position.z + event.deltaY * 0.004, 4.3, 9.5);
   };
   renderer.domElement.addEventListener('pointerdown', onPointerDown);
   renderer.domElement.addEventListener('pointermove', onPointerMove);
@@ -403,11 +519,19 @@ function initMuscleViewer() {
   renderer.domElement.addEventListener('pointercancel', onPointerUp);
   renderer.domElement.addEventListener('wheel', onWheel, { passive: false });
 
+  const layerButtons = [...document.querySelectorAll('[data-muscle-layer]')];
+  const onLayerClick = (event) => {
+    const button = event.target.closest('[data-muscle-layer]');
+    if (button) setLayer(button.dataset.muscleLayer);
+  };
+  layerButtons.forEach((button) => button.addEventListener('click', onLayerClick));
+
   reset = document.getElementById('muscleReset');
   const onReset = () => {
     if (!body) return;
     body.rotation.set(0, 0, 0);
-    camera.position.set(0, 0.1, 7.1);
+    camera.position.set(0, 0.05, 6.6);
+    camera.lookAt(0, 0, 0);
     velocityY = 0;
     velocityX = 0;
     updateOrientation();
@@ -432,7 +556,7 @@ function initMuscleViewer() {
     animationId = requestAnimationFrame(animate);
     if (!dragging && body) {
       body.rotation.y += velocityY;
-      body.rotation.x = Math.max(-0.25, Math.min(0.25, body.rotation.x + velocityX));
+      body.rotation.x = Math.max(-0.2, Math.min(0.2, body.rotation.x + velocityX));
       velocityY *= 0.94;
       velocityX *= 0.92;
       if (Math.abs(velocityY) < 0.00002) velocityY = 0;
@@ -444,6 +568,7 @@ function initMuscleViewer() {
   animate();
 
   const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
+  anatomyMuscleEntities.clear();
   loader.load(ANATOMY_MODEL_URL, (gltf) => {
     if (disposed) {
       gltf.scene.traverse((node) => {
@@ -459,7 +584,7 @@ function initMuscleViewer() {
     const bounds = new THREE.Box3().setFromObject(anatomicalScene);
     const size = bounds.getSize(new THREE.Vector3());
     const center = bounds.getCenter(new THREE.Vector3());
-    const fitScale = 4.25 / Math.max(size.y, 0.001);
+    const fitScale = 4.05 / Math.max(size.y, 0.001);
     const holder = new THREE.Group();
     holder.add(anatomicalScene);
     holder.scale.setScalar(fitScale);
@@ -473,37 +598,52 @@ function initMuscleViewer() {
         if (layer === 'skeleton' || meta.tissue) {
           node.visible = false;
         } else if (layer.includes('muscle')) {
-          const groupName = meta.group || meta.name || node.name;
-          const trackedMuscle = anatomyGroupFromName(groupName);
-          node.visible = true;
-          if (trackedMuscle) {
-            node.userData.ironlogMuscle = trackedMuscle;
-            const colorAttribute = node.geometry?.getAttribute('color');
-            if (colorAttribute && !node.geometry.userData.ironlogGrayscale) {
-              for (let i = 0; i < colorAttribute.count; i += 1) {
-                const offset = i * colorAttribute.itemSize;
-                const luminance = colorAttribute.array[offset] * 0.2126 + colorAttribute.array[offset + 1] * 0.7152 + colorAttribute.array[offset + 2] * 0.0722;
-                const shade = 0.72 + Math.min(1, luminance) * 0.28;
-                colorAttribute.array[offset] = shade;
-                colorAttribute.array[offset + 1] = shade;
-                colorAttribute.array[offset + 2] = shade;
-              }
-              colorAttribute.needsUpdate = true;
-              node.geometry.userData.ironlogGrayscale = true;
-            }
-            const status = muscleViewerStatus[trackedMuscle] || muscleStatus(0);
-            node.material = new THREE.MeshStandardMaterial({
-              color: status.color,
-              roughness: 0.76,
-              metalness: 0.0,
-              vertexColors: Boolean(colorAttribute),
-              emissive: status.color,
-              emissiveIntensity: trackedMuscle === selectedMuscle ? 0.11 : 0.018
-            });
-            muscleMeshes.push(node);
-          } else {
-            node.material = new THREE.MeshStandardMaterial({ color: '#66707b', roughness: 0.8, metalness: 0, vertexColors: Boolean(node.geometry?.getAttribute('color')) });
+          const identity = anatomyMuscleIdentity(meta, node);
+          const structureName = String(meta.name || node.name || identity.rawName);
+          const trackedMuscle = anatomyGroupFromName(`${meta.group || ''} ${structureName} ${node.name || ''}`);
+          node.visible = layer === activeLayer;
+          node.userData.ironlogMuscle = trackedMuscle;
+          node.userData.ironlogMuscleKey = identity.key;
+          node.userData.ironlogMuscleLabel = identity.label;
+          node.userData.ironlogLayer = layer;
+          anatomyMeshes.push(node);
+
+          let entity = anatomyMuscleEntities.get(identity.key);
+          if (!entity) {
+            entity = { key: identity.key, label: identity.label, rawName: identity.rawName, trackingGroup: trackedMuscle, meshes: [], sides: new Set(), layers: new Set() };
+            anatomyMuscleEntities.set(identity.key, entity);
           }
+          if (!entity.trackingGroup && trackedMuscle) entity.trackingGroup = trackedMuscle;
+          entity.meshes.push(node);
+          entity.layers.add(layer);
+          if (identity.side) entity.sides.add(identity.side);
+
+          const colorAttribute = node.geometry?.getAttribute('color');
+          // Desaturate the source vertex colours once so the weekly status colour remains clear,
+          // while preserving the original anatomical relief and baked shadows.
+          if (colorAttribute && !node.geometry.userData.ironlogStatusMap) {
+            for (let i = 0; i < colorAttribute.count; i += 1) {
+              const offset = i * colorAttribute.itemSize;
+              const luminance = colorAttribute.array[offset] * 0.2126 + colorAttribute.array[offset + 1] * 0.7152 + colorAttribute.array[offset + 2] * 0.0722;
+              const shade = 0.72 + Math.min(1, luminance) * 0.28;
+              colorAttribute.array[offset] = shade;
+              colorAttribute.array[offset + 1] = shade;
+              colorAttribute.array[offset + 2] = shade;
+            }
+            colorAttribute.needsUpdate = true;
+            node.geometry.userData.ironlogStatusMap = true;
+          }
+
+          const status = trackedMuscle ? (muscleViewerStatus[trackedMuscle] || muscleStatus(0)) : muscleStatus(0);
+          node.material = new THREE.MeshStandardMaterial({
+            color: status.color,
+            roughness: 0.78,
+            metalness: 0.0,
+            vertexColors: Boolean(colorAttribute),
+            emissive: status.color,
+            emissiveIntensity: 0.025
+          });
+          muscleMeshes.push(node);
         } else {
           node.visible = false;
         }
@@ -513,12 +653,13 @@ function initMuscleViewer() {
     visit(anatomicalScene);
     modelReady = true;
     loading.remove();
+    layerButtons.forEach((button) => button.setAttribute('aria-pressed', String(button.dataset.muscleLayer === activeLayer)));
     refreshColors();
-    updateMuscleDetail(selectedMuscle);
+    updateMuscleDetail(null, null);
   }, (progress) => {
     if (disposed || !progress.total) return;
     const percent = Math.min(99, Math.round(progress.loaded / progress.total * 100));
-    loading.textContent = `Chargement du modèle anatomique… ${percent}%`;
+    loading.textContent = `Chargement du corps anatomique… ${percent}%`;
   }, (error) => {
     if (disposed) return;
     console.error('Erreur de chargement du modèle anatomique :', error);
@@ -536,6 +677,7 @@ function initMuscleViewer() {
     renderer?.domElement.removeEventListener('pointerup', onPointerUp);
     renderer?.domElement.removeEventListener('pointercancel', onPointerUp);
     renderer?.domElement.removeEventListener('wheel', onWheel);
+    layerButtons.forEach((button) => button.removeEventListener('click', onLayerClick));
     reset?.removeEventListener('click', onReset);
     muscleMeshes.forEach((mesh) => mesh.material?.dispose?.());
     renderer?.dispose();
