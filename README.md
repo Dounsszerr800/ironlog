@@ -26,3 +26,11 @@
 - Le rendu 3D et les interactions tactiles finales doivent être confirmés après publication sur l'appareil, car l'aperçu dépend du chargement distant du modèle GLB.
 
 Voir `ATTRIBUTION.md` pour les crédits et licences du modèle anatomique.
+
+
+## V13 — palette de muscles
+- Rouge profond : `#70121b`.
+- Vert au repos : `#174b2d`.
+- Vert légèrement éclairci à la sélection : `#23623b`.
+- Les groupes orange conservent leur couleur de sollicitation.
+- Clé de stockage conservée (`ironlog-data-v1`) afin de préserver les données existantes.

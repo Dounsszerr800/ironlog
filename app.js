@@ -19,7 +19,9 @@ const MUSCLE_VIEW_GROUPS = [
 ];
 const MUSCLE_VIEW_GROUP_BY_SOURCE = new Map(MUSCLE_VIEW_GROUPS.flatMap((group) => group.sources.map((source) => [source, group.key])));
 const MUSCLE_VIEW_GROUP_BY_KEY = new Map(MUSCLE_VIEW_GROUPS.map((group) => [group.key, group]));
-const NON_SELECTABLE_MUSCLE_COLOR = '#a91f27';
+const NON_SELECTABLE_MUSCLE_COLOR = '#70121b';
+const RESTING_MUSCLE_COLOR = '#174b2d';
+const SELECTED_RESTING_MUSCLE_COLOR = '#23623b';
 const LEGACY_MUSCLE_ALIASES = {
   'Dos': ['Grands dorsaux', 'Trapèzes', 'Rhomboïdes', 'Érecteurs du rachis'],
   'Épaules': ['Deltoïdes', 'Coiffe des rotateurs']
@@ -242,7 +244,7 @@ function renderRecords() {
     ${records.length > 6 ? `<div class="section-head"><h2>Tous les records</h2></div><div class="card">${records.slice(6).map((record) => `<div class="record-row"><div><strong>${esc(record.name)}</strong><small>${formatDate(record.date)}</small></div><div class="record-value">${record.weight} kg × ${record.reps}</div></div>`).join('')}</div>` : ''}`;
 }
 function muscleStatus(value) {
-  if (value <= 0) return { key: 'rest', label: 'Au repos', color: '#34d17b' };
+  if (value <= 0) return { key: 'rest', label: 'Au repos', color: RESTING_MUSCLE_COLOR };
   if (value < 5) return { key: 'moderate', label: 'Sollicité', color: '#ff9d38' };
   return { key: 'high', label: 'Bien travaillé', color: NON_SELECTABLE_MUSCLE_COLOR };
 }
@@ -529,13 +531,21 @@ function initMuscleViewer() {
       const statusColor = selectable
         ? (muscleViewerStatus[trackedMuscle]?.color || muscleStatus(0).color)
         : NON_SELECTABLE_MUSCLE_COLOR;
-      const color = new THREE.Color(statusColor);
       const selected = selectable && Boolean(selectedAnatomicalStructure) && mesh.userData.ironlogMuscleKey === selectedAnatomicalStructure;
+      // A selected resting group is only slightly brighter than the resting green.
+      // All meshes in the same logical group receive the same highlight together.
+      const displayColor = selected && muscleViewerStatus[trackedMuscle]?.key === 'rest'
+        ? SELECTED_RESTING_MUSCLE_COLOR
+        : statusColor;
+      const color = new THREE.Color(displayColor);
       if (mesh.material) {
         mesh.material.color.copy(color);
         mesh.material.emissive.set('#000000');
         mesh.material.emissiveIntensity = 0;
-        if (selected) mesh.material.emissive.set(statusColor), mesh.material.emissiveIntensity = 0.07;
+        if (selected && muscleViewerStatus[trackedMuscle]?.key === 'rest') {
+          mesh.material.emissive.set(SELECTED_RESTING_MUSCLE_COLOR);
+          mesh.material.emissiveIntensity = 0.035;
+        }
       }
     });
   }
