@@ -1,5 +1,5 @@
-const CACHE_NAME = 'ironlog-shell-v7-limited-clickable-groups';
-const APP_FILES = ['./', './index.html', './styles.css', './styles.css?v=7', './app.js', './app.js?v=7', './manifest.json', './icon.svg', './icon-192.png', './icon-512.png', './apple-touch-icon.png', './ATTRIBUTION.md'];
+const CACHE_NAME = 'ironlog-shell-v8-single-group-selection';
+const APP_FILES = ['./', './index.html', './styles.css', './styles.css?v=8', './app.js', './app.js?v=8', './manifest.json', './icon.svg', './icon-192.png', './icon-512.png', './apple-touch-icon.png', './ATTRIBUTION.md'];
 
 self.addEventListener('install', (event) => {
   event.waitUntil(caches.open(CACHE_NAME).then((cache) => cache.addAll(APP_FILES)));

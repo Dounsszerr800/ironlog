@@ -312,21 +312,34 @@ function muscleViewerGroupStatus(groupKey) {
   return muscleStatus(muscleViewerValue(groupKey));
 }
 function updateMuscleDetail(muscle, entityKey = null) {
-  selectedMuscle = muscle || null;
-  selectedAnatomicalStructure = entityKey;
+  const trackedMuscle = muscle || anatomyMuscleEntities.get(entityKey)?.trackingGroup || null;
+  const group = trackedMuscle ? MUSCLE_VIEW_GROUP_BY_KEY.get(trackedMuscle) : null;
+  const canonicalKey = group ? `ironlog-group:${group.key}` : entityKey;
+  selectedMuscle = group?.key || null;
+  selectedAnatomicalStructure = canonicalKey || null;
   const host = document.getElementById('muscleDetail');
   if (!host) return;
-  const entity = entityKey ? anatomyMuscleEntities.get(entityKey) : null;
-  const trackedMuscle = muscle || entity?.trackingGroup || null;
-  const value = trackedMuscle ? muscleViewerValue(trackedMuscle) : 0;
-  const status = trackedMuscle ? muscleViewerGroupStatus(trackedMuscle) : muscleStatus(0);
+  // One canonical entity represents the whole group, even when the 3D source
+  // contains many meshes (left/right sides, heads, or anatomical sub-parts).
+  const entity = group ? {
+    key: canonicalKey,
+    label: group.label,
+    trackingGroup: group.key,
+    meshes: anatomyMuscleEntities.get(canonicalKey)?.meshes || []
+  } : null;
+  const value = group ? muscleViewerValue(group.key) : 0;
+  const status = group ? muscleViewerGroupStatus(group.key) : muscleStatus(0);
   if (!entity) {
-    host.innerHTML = `<div class="muscle-detail-empty"><div class="eyebrow">SÉLECTION ANATOMIQUE</div><h2>Touche l'un des 11 groupes</h2><p>Seuls les groupes listés sont sélectionnables. Les autres muscles restent visibles en rouge et ne réagissent pas au toucher.</p></div>`;
+    host.innerHTML = `<div class="muscle-detail-empty"><div class="eyebrow">SÉLECTION ANATOMIQUE</div><h2>Choisis un groupe musculaire</h2><p>Un seul choix par groupe : toutes ses parties anatomiques et les deux côtés sont réunis. Les autres muscles restent rouges et non cliquables.</p></div>`;
   } else {
-    const group = MUSCLE_VIEW_GROUP_BY_KEY.get(trackedMuscle);
-    const sourceText = group?.sources.join(' + ') || trackedMuscle;
-    host.innerHTML = `<div class="muscle-detail-head"><div><div class="eyebrow">GROUPE SÉLECTIONNÉ</div><h2>${esc(entity.label)}</h2><p class="muscle-structure-name">Côtés gauche et droit réunis · ${esc(sourceText)}</p></div><span class="muscle-status-pill" style="--muscle-status:${status.color}"><i></i>${status.label}</span></div><div class="muscle-detail-stats"><div><strong>${Number.isInteger(value) ? value : value.toFixed(1)}</strong><span>Séries équivalentes cette semaine</span></div><div><strong>${value > 0 ? 'Oui' : 'Non'}</strong><span>Sollicité depuis lundi</span></div></div><p class="muted muscle-detail-note">Une seule sélection regroupe toutes les portions anatomiques et les deux côtés du groupe. Les muscles non suivis restent rouges et ne sont pas cliquables.</p>`;
+    const sourceText = group.sources.join(' + ');
+    host.innerHTML = `<div class="muscle-detail-head"><div><div class="eyebrow">GROUPE SÉLECTIONNÉ</div><h2>${esc(group.label)}</h2><p class="muscle-structure-name">Un seul groupe · côté gauche + côté droit · toutes les portions réunies</p></div><span class="muscle-status-pill" style="--muscle-status:${status.color}"><i></i>${status.label}</span></div><div class="muscle-detail-stats"><div><strong>${Number.isInteger(value) ? value : value.toFixed(1)}</strong><span>Séries équivalentes cette semaine</span></div><div><strong>${value > 0 ? 'Oui' : 'Non'}</strong><span>Sollicité depuis lundi</span></div></div><p class="muted muscle-detail-note">Une sélection colore toutes les parties du groupe en même temps. ${esc(sourceText)} sont suivis ensemble comme un seul groupe.</p>`;
   }
+  document.querySelectorAll('[data-muscle-group]').forEach((button) => {
+    const active = Boolean(group && button.dataset.muscleGroup === group.key);
+    button.classList.toggle('is-selected', active);
+    button.setAttribute('aria-pressed', String(active));
+  });
   muscleViewerRefresh?.();
 }
 
@@ -346,6 +359,7 @@ function renderMuscles() {
       <div id="muscleViewer" class="muscle-viewer" aria-label="Modèle 3D anatomique : seuls onze groupes musculaires sont sélectionnables"><div class="muscle-viewer-loading">Chargement du modèle anatomique…</div></div>
       <div class="muscle-viewer-foot"><span id="muscleOrientation">VUE AVANT</span><span>Glisse pour tourner · touche un groupe autorisé</span></div>
     </section>
+    <div class="muscle-group-picker-wrap"><div class="muscle-group-picker-title">UNE SÉLECTION PAR GROUPE</div><div class="muscle-group-picker" role="group" aria-label="Sélectionner un groupe musculaire">${MUSCLE_VIEW_GROUPS.map((group) => `<button type="button" data-muscle-group="${esc(group.key)}" aria-pressed="false">${esc(group.label)}</button>`).join('')}</div></div>
     <section id="muscleDetail" class="muscle-detail-card" aria-live="polite"></section>
     <div class="notice" style="margin-top:13px">Groupes cliquables : biceps, triceps, trapèzes, grands dorsaux, ischio-jambiers, quadriceps, mollets, épaules, abdos, pectoraux et avant-bras. Tous les autres muscles restent rouges et ne peuvent pas être sélectionnés. Les couleurs vert, orange et rouge des 11 groupes suivent tes séances enregistrées.</div>`;
 }
@@ -561,6 +575,14 @@ function initMuscleViewer() {
   };
   layerButtons.forEach((button) => button.addEventListener('click', onLayerClick));
 
+  const groupButtons = [...document.querySelectorAll('[data-muscle-group]')];
+  const onGroupClick = (event) => {
+    const button = event.target.closest('[data-muscle-group]');
+    const group = button ? MUSCLE_VIEW_GROUP_BY_KEY.get(button.dataset.muscleGroup) : null;
+    if (group) updateMuscleDetail(group.key, `ironlog-group:${group.key}`);
+  };
+  groupButtons.forEach((button) => button.addEventListener('click', onGroupClick));
+
   reset = document.getElementById('muscleReset');
   const onReset = () => {
     if (!body) return;
@@ -640,7 +662,10 @@ function initMuscleViewer() {
           const selectionKey = selectableGroup ? `ironlog-group:${selectableGroup}` : null;
           node.visible = layer === activeLayer;
           node.userData.ironlogMuscle = selectableGroup;
+          // Every mesh belonging to a group gets the same canonical key. This
+          // deliberately merges left/right sides and individual heads/portions.
           node.userData.ironlogMuscleKey = selectionKey;
+          node.userData.ironlogGroupId = selectableGroup || null;
           node.userData.ironlogMuscleLabel = selectableGroup ? MUSCLE_VIEW_GROUP_BY_KEY.get(selectableGroup).label : identity.label;
           node.userData.ironlogSelectable = Boolean(selectableGroup);
           node.userData.ironlogSourceMuscle = sourceMuscle;
@@ -720,6 +745,7 @@ function initMuscleViewer() {
     renderer?.domElement.removeEventListener('pointercancel', onPointerUp);
     renderer?.domElement.removeEventListener('wheel', onWheel);
     layerButtons.forEach((button) => button.removeEventListener('click', onLayerClick));
+    groupButtons.forEach((button) => button.removeEventListener('click', onGroupClick));
     reset?.removeEventListener('click', onReset);
     muscleMeshes.forEach((mesh) => mesh.material?.dispose?.());
     renderer?.dispose();

@@ -19,3 +19,12 @@ Toutes les autres structures musculaires restent visibles en rouge et ne sont pa
 Les autres fonctions conservent la clé de stockage locale `ironlog-data-v1`. Par précaution, exporter une sauvegarde dans les Paramètres avant une mise à jour.
 
 Le modèle Écorché est téléchargé depuis Internet ; une connexion est donc nécessaire pour afficher le modèle 3D. Voir `ATTRIBUTION.md` pour les crédits et licences.
+
+
+## V8 — Sélection unique par groupe
+
+- Un seul sélecteur visible par groupe musculaire (11 au total).
+- Un clic sur n'importe quelle portion anatomique appartenant à un groupe sélectionne ce groupe entier.
+- Les côtés gauche et droit ainsi que les chefs/portions anatomiques partagent la même clé de sélection.
+- La sélection met en évidence toutes les parties du groupe en même temps.
+- Version de cache incrémentée pour forcer le chargement des nouveaux fichiers sur mobile.
