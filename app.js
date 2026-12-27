@@ -28,32 +28,42 @@ const LEGACY_MUSCLE_ALIASES = {
 };
 
 const DEFAULT_EXERCISES = [
-  { id: 'bench-press', name: 'Développé couché', category: 'Salle', muscle: 'Pectoraux', secondary: ['Triceps', 'Épaules'], equipment: 'Barre', type: 'Force' },
-  { id: 'incline-bench', name: 'Développé incliné haltères', category: 'Salle', muscle: 'Pectoraux', secondary: ['Triceps', 'Épaules'], equipment: 'Haltères', type: 'Hypertrophie' },
-  { id: 'push-up', name: 'Pompes', category: 'Street workout', muscle: 'Pectoraux', secondary: ['Triceps', 'Épaules'], equipment: 'Poids du corps', type: 'Endurance' },
-  { id: 'weighted-dips', name: 'Dips', category: 'Street workout', muscle: 'Pectoraux', secondary: ['Triceps', 'Épaules'], equipment: 'Barres parallèles', type: 'Force' },
-  { id: 'pull-up', name: 'Tractions pronation', category: 'Street workout', muscle: 'Grands dorsaux', secondary: ['Biceps', 'Avant-bras', 'Trapèzes'], equipment: 'Barre de traction', type: 'Force' },
-  { id: 'chin-up', name: 'Tractions supination', category: 'Street workout', muscle: 'Grands dorsaux', secondary: ['Biceps', 'Avant-bras'], equipment: 'Barre de traction', type: 'Force' },
-  { id: 'barbell-row', name: 'Rowing barre', category: 'Salle', muscle: 'Grands dorsaux', secondary: ['Trapèzes', 'Rhomboïdes', 'Biceps'], equipment: 'Barre', type: 'Force' },
-  { id: 'lat-pulldown', name: 'Tirage vertical', category: 'Salle', muscle: 'Grands dorsaux', secondary: ['Biceps'], equipment: 'Poulie', type: 'Hypertrophie' },
-  { id: 'muscle-up', name: 'Muscle-up', category: 'Street workout', muscle: 'Grands dorsaux', secondary: ['Deltoïdes', 'Triceps', 'Biceps'], equipment: 'Barre de traction', type: 'Explosivité' },
-  { id: 'overhead-press', name: 'Développé militaire', category: 'Salle', muscle: 'Deltoïdes', secondary: ['Triceps'], equipment: 'Barre ou haltères', type: 'Force' },
-  { id: 'lateral-raise', name: 'Élévations latérales', category: 'Salle', muscle: 'Deltoïdes', secondary: [], equipment: 'Haltères', type: 'Hypertrophie' },
-  { id: 'handstand-pushup', name: 'Pompes en équilibre', category: 'Street workout', muscle: 'Deltoïdes', secondary: ['Triceps'], equipment: 'Poids du corps', type: 'Force' },
-  { id: 'biceps-curl', name: 'Curl haltères', category: 'Salle', muscle: 'Biceps', secondary: ['Avant-bras'], equipment: 'Haltères', type: 'Hypertrophie' },
-  { id: 'hammer-curl', name: 'Curl marteau', category: 'Salle', muscle: 'Biceps', secondary: ['Avant-bras'], equipment: 'Haltères', type: 'Hypertrophie' },
-  { id: 'triceps-pushdown', name: 'Extension triceps poulie', category: 'Salle', muscle: 'Triceps', secondary: [], equipment: 'Poulie', type: 'Hypertrophie' },
-  { id: 'squat', name: 'Squat barre', category: 'Salle', muscle: 'Quadriceps', secondary: ['Fessiers', 'Abdominaux'], equipment: 'Barre', type: 'Force' },
-  { id: 'bulgarian-squat', name: 'Fente bulgare', category: 'Salle', muscle: 'Quadriceps', secondary: ['Fessiers'], equipment: 'Haltères', type: 'Hypertrophie' },
-  { id: 'pistol-squat', name: 'Pistol squat', category: 'Street workout', muscle: 'Quadriceps', secondary: ['Fessiers', 'Abdominaux'], equipment: 'Poids du corps', type: 'Force' },
-  { id: 'deadlift', name: 'Soulevé de terre', category: 'Salle', muscle: 'Ischio-jambiers', secondary: ['Fessiers', 'Érecteurs du rachis', 'Trapèzes', 'Avant-bras'], equipment: 'Barre', type: 'Force' },
-  { id: 'leg-curl', name: 'Leg curl', category: 'Salle', muscle: 'Ischio-jambiers', secondary: [], equipment: 'Machine', type: 'Hypertrophie' },
-  { id: 'hip-thrust', name: 'Hip thrust', category: 'Salle', muscle: 'Fessiers', secondary: ['Ischio-jambiers'], equipment: 'Barre ou machine', type: 'Hypertrophie' },
-  { id: 'calf-raise', name: 'Mollets debout', category: 'Salle', muscle: 'Mollets', secondary: [], equipment: 'Machine ou haltères', type: 'Hypertrophie' },
-  { id: 'plank', name: 'Gainage planche', category: 'Street workout', muscle: 'Abdominaux', secondary: ['Épaules'], equipment: 'Poids du corps', type: 'Gainage' },
-  { id: 'hanging-knee-raise', name: 'Relevés de genoux suspendu', category: 'Street workout', muscle: 'Abdominaux', secondary: ['Avant-bras'], equipment: 'Barre de traction', type: 'Gainage' },
-  { id: 'pallof-press', name: 'Pallof press', category: 'Salle', muscle: 'Abdominaux', secondary: ['Lombaires'], equipment: 'Poulie ou élastique', type: 'Gainage' },
-  { id: 'wrist-curl', name: 'Wrist curl', category: 'Salle', muscle: 'Avant-bras', secondary: [], equipment: 'Haltères', type: 'Hypertrophie' }
+  { id: "bench-press", name: "Développé couché", category: "Salle", muscle: "Pectoraux", secondary: ["Triceps", "Deltoïdes"], equipment: "Barre", type: "Force" },
+  { id: "incline-bench-bar", name: "Développé incliné", category: "Salle", muscle: "Pectoraux", secondary: ["Triceps", "Deltoïdes"], equipment: "Barre", type: "Hypertrophie" },
+  { id: "incline-bench", name: "Développé incliné haltères", category: "Salle", muscle: "Pectoraux", secondary: ["Triceps", "Deltoïdes"], equipment: "Haltères", type: "Hypertrophie" },
+  { id: "flat-dumbbell-press", name: "Développé couché haltères", category: "Salle", muscle: "Pectoraux", secondary: ["Triceps", "Deltoïdes"], equipment: "Haltères", type: "Hypertrophie" },
+  { id: "push-up", name: "Pompes", category: "Street workout", muscle: "Pectoraux", secondary: ["Triceps", "Deltoïdes", "Abdominaux"], equipment: "Poids du corps", type: "Endurance" },
+  { id: "weighted-dips", name: "Dips", category: "Street workout", muscle: "Triceps", secondary: ["Pectoraux", "Deltoïdes"], equipment: "Barres parallèles", type: "Force" },
+  { id: "pull-up", name: "Tractions pronation", category: "Street workout", muscle: "Grands dorsaux", secondary: ["Biceps", "Avant-bras"], equipment: "Barre de traction", type: "Force" },
+  { id: "chin-up", name: "Tractions supination", category: "Street workout", muscle: "Biceps", secondary: ["Grands dorsaux", "Avant-bras"], equipment: "Barre de traction", type: "Force" },
+  { id: "australian-pull-up", name: "Tractions australiennes", category: "Street workout", muscle: "Grands dorsaux", secondary: ["Biceps", "Trapèzes"], equipment: "Barre basse", type: "Hypertrophie" },
+  { id: "neutral-grip-pull-up", name: "Tractions prise neutre", category: "Street workout", muscle: "Grands dorsaux", secondary: ["Biceps", "Avant-bras"], equipment: "Barre de traction", type: "Force" },
+  { id: "barbell-row", name: "Rowing barre", category: "Salle", muscle: "Grands dorsaux", secondary: ["Trapèzes", "Biceps"], equipment: "Barre", type: "Force" },
+  { id: "lat-pulldown", name: "Tirage vertical", category: "Salle", muscle: "Grands dorsaux", secondary: ["Biceps", "Avant-bras"], equipment: "Poulie", type: "Hypertrophie" },
+  { id: "muscle-up", name: "Muscle-up", category: "Street workout", muscle: "Grands dorsaux", secondary: ["Biceps", "Pectoraux", "Triceps"], equipment: "Barre de traction", type: "Explosivité" },
+  { id: "overhead-press", name: "Développé militaire", category: "Salle", muscle: "Deltoïdes", secondary: ["Triceps", "Abdominaux"], equipment: "Barre ou haltères", type: "Force" },
+  { id: "lateral-raise-dumbbell", name: "Élévations latérales haltères", category: "Salle", muscle: "Deltoïdes", secondary: ["Trapèzes"], equipment: "Haltères", type: "Hypertrophie" },
+  { id: "lateral-raise-cable", name: "Élévations latérales poulie", category: "Salle", muscle: "Deltoïdes", secondary: ["Trapèzes"], equipment: "Poulie", type: "Hypertrophie" },
+  { id: "biceps-curl", name: "Curl haltères", category: "Salle", muscle: "Biceps", secondary: ["Avant-bras"], equipment: "Haltères", type: "Hypertrophie" },
+  { id: "hammer-curl", name: "Curl marteau", category: "Salle", muscle: "Biceps", secondary: ["Avant-bras"], equipment: "Haltères", type: "Hypertrophie" },
+  { id: "triceps-pushdown", name: "Extension triceps poulie", category: "Salle", muscle: "Triceps", secondary: ["Avant-bras"], equipment: "Poulie", type: "Hypertrophie" },
+  { id: "squat", name: "Squat barre", category: "Salle", muscle: "Quadriceps", secondary: ["Fessiers", "Abdominaux"], equipment: "Barre", type: "Force" },
+  { id: "bulgarian-squat", name: "Fente bulgare", category: "Salle", muscle: "Quadriceps", secondary: ["Fessiers", "Ischio-jambiers"], equipment: "Haltères", type: "Hypertrophie" },
+  { id: "deadlift", name: "Soulevé de terre", category: "Salle", muscle: "Ischio-jambiers", secondary: ["Fessiers", "Érecteurs du rachis", "Trapèzes", "Avant-bras"], equipment: "Barre", type: "Force" },
+  { id: "leg-curl", name: "Leg curl", category: "Salle", muscle: "Ischio-jambiers", secondary: [], equipment: "Machine", type: "Hypertrophie" },
+  { id: "overhead-triceps-extension", name: "Extension triceps au-dessus de la tête", category: "Salle", muscle: "Triceps", secondary: [], equipment: "Poulie ou haltère", type: "Hypertrophie" },
+  { id: "hip-thrust", name: "Hip thrust", category: "Salle", muscle: "Fessiers", secondary: ["Ischio-jambiers"], equipment: "Barre ou machine", type: "Hypertrophie" },
+  { id: "calf-raise", name: "Mollets debout", category: "Salle", muscle: "Mollets", secondary: [], equipment: "Machine ou haltères", type: "Hypertrophie" },
+  { id: "plank", name: "Gainage planche", category: "Street workout", muscle: "Abdominaux", secondary: ["Deltoïdes"], equipment: "Poids du corps", type: "Gainage" },
+  { id: "pallof-press", name: "Pallof press", category: "Salle", muscle: "Abdominaux", secondary: ["Deltoïdes"], equipment: "Poulie ou élastique", type: "Gainage" },
+  { id: "wrist-curl", name: "Wrist curl", category: "Salle", muscle: "Avant-bras", secondary: [], equipment: "Haltères", type: "Hypertrophie" },
+  { id: "pec-fly", name: "Pec fly", category: "Salle", muscle: "Pectoraux", secondary: ["Deltoïdes"], equipment: "Machine pec deck", type: "Hypertrophie" },
+  { id: "chest-supported-row", name: "Rowing poitrine appuyée", category: "Salle", muscle: "Grands dorsaux", secondary: ["Trapèzes", "Biceps"], equipment: "Machine ou banc + haltères", type: "Hypertrophie" },
+  { id: "machine-curl", name: "Curl machine", category: "Salle", muscle: "Biceps", secondary: ["Avant-bras"], equipment: "Machine", type: "Hypertrophie" },
+  { id: "leg-raise", name: "Relevés de jambes", category: "Street workout", muscle: "Abdominaux", secondary: ["Avant-bras"], equipment: "Barre de traction ou sol", type: "Gainage" },
+  { id: "machine-crunch", name: "Crunch machine", category: "Salle", muscle: "Abdominaux", secondary: [], equipment: "Machine", type: "Hypertrophie" },
+  { id: "reverse-pec-fly", name: "Pec fly reverse", category: "Salle", muscle: "Deltoïdes", secondary: ["Trapèzes"], equipment: "Machine pec deck", type: "Hypertrophie" },
+  { id: "shrug", name: "Shrugs", category: "Salle", muscle: "Trapèzes", secondary: ["Avant-bras"], equipment: "Haltères ou barre", type: "Hypertrophie" }
 ];
 
 function emptyDB() { return { sessions: [], customExercises: [], createdAt: new Date().toISOString() }; }
@@ -290,7 +300,10 @@ function anatomyStructureLabel(rawName) {
   return clean.replace(/\b\w/g, (letter) => letter.toLocaleUpperCase('fr-FR'));
 }
 function anatomyMuscleIdentity(meta, node) {
-  const rawName = String(meta.group || meta.name || node.name || 'Muscle');
+  // In Écorché, userData.name is the authoritative per-mesh anatomical name.
+  // Do not prefer `group`: it can describe a shared parent/assembly and may
+  // make a neighbouring trapezius/latissimus mesh inherit the wrong identity.
+  const rawName = String(meta.name || node.name || meta.group || 'Muscle');
   const cleanName = cleanAnatomyName(rawName);
   const normalized = cleanName.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9 ]/g, '').replace(/\s+/g, ' ').trim();
   const rawSide = String(meta.side || (String(meta.name || node.name || '').match(/^(left|right|midline)\s+/i) || [])[1] || '').toLowerCase();
@@ -699,9 +712,21 @@ function initMuscleViewer() {
           applyNonSelectableRedTissue(node);
           anatomyMeshes.push(node);
         } else if (layer.includes('muscle')) {
-          const identity = anatomyMuscleIdentity(meta, node);
-          const structureName = String(meta.name || node.name || identity.rawName);
-          const sourceMuscle = anatomyGroupFromName(`${meta.group || ''} ${structureName} ${node.name || ''}`);
+          const ownMeta = node.userData || {};
+          const identity = anatomyMuscleIdentity(ownMeta, node);
+          // Classify each mesh using its own authoritative name first. The
+          // previous code concatenated inherited parent metadata, node name and
+          // group into one string. If a parent carried a trapezius label, a
+          // latissimus mesh beneath it could be incorrectly classified as
+          // trapezius (and vice versa), producing a colour spill at the border.
+          // The explicit per-mesh `group` is only a fallback for split pieces
+          // whose own anatomical name is not directly classifiable.
+          const sourceCandidates = [ownMeta.name, ownMeta.group, node.name];
+          let sourceMuscle = null;
+          for (const candidate of sourceCandidates) {
+            sourceMuscle = anatomyGroupFromName(candidate);
+            if (sourceMuscle) break;
+          }
           const selectableGroup = selectableAnatomyGroup(sourceMuscle);
           const selectionKey = selectableGroup ? `ironlog-group:${selectableGroup}` : null;
           // Keep superficial and deep muscle meshes visible together at all times.
