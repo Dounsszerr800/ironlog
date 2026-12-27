@@ -46,6 +46,11 @@ let exerciseQuery = '';
 let exerciseFilter = 'Tous';
 let draft = null;
 let toastTimer = null;
+let selectedMuscle = 'Pectoraux';
+let muscleViewerCleanup = null;
+let currentWeekMuscleStats = {};
+let muscleViewerStatus = {};
+
 
 const app = document.getElementById('app');
 const modalRoot = document.getElementById('modalRoot');
@@ -205,23 +210,284 @@ function renderRecords() {
     <div class="notice" style="margin-top:13px">Le record affiché est ta charge externe la plus élevée enregistrée, puis le plus grand nombre de répétitions à cette charge. Pour les exercices au poids du corps, indique le lest ajouté (0 kg si aucun lest).</div>
     ${records.length > 6 ? `<div class="section-head"><h2>Tous les records</h2></div><div class="card">${records.slice(6).map((record) => `<div class="record-row"><div><strong>${esc(record.name)}</strong><small>${formatDate(record.date)}</small></div><div class="record-value">${record.weight} kg × ${record.reps}</div></div>`).join('')}</div>` : ''}`;
 }
+function muscleStatus(value) {
+  if (value <= 0) return { key: 'rest', label: 'Au repos', color: '#34d17b' };
+  if (value < 5) return { key: 'moderate', label: 'Sollicité', color: '#ff9d38' };
+  return { key: 'high', label: 'Bien travaillé', color: '#f0444d' };
+}
+function muscleVolumeText(value) {
+  return `${Number.isInteger(value) ? value : value.toFixed(1)} série${value === 1 ? '' : 's'} équivalente${value === 1 ? '' : 's'}`;
+}
+function updateMuscleDetail(muscle) {
+  selectedMuscle = muscle;
+  const host = document.getElementById('muscleDetail');
+  if (!host) return;
+  const value = currentWeekMuscleStats[muscle] || 0;
+  const status = muscleStatus(value);
+  host.innerHTML = `<div class="muscle-detail-head"><div><div class="eyebrow">MUSCLE SÉLECTIONNÉ</div><h2>${esc(muscle)}</h2></div><span class="muscle-status-pill" style="--muscle-status:${status.color}"><i></i>${status.label}</span></div><div class="muscle-detail-stats"><div><strong>${Number.isInteger(value) ? value : value.toFixed(1)}</strong><span>Séries équivalentes cette semaine</span></div><div><strong>${value > 0 ? 'Oui' : 'Non'}</strong><span>Sollicité depuis lundi</span></div></div><p class="muted muscle-detail-note">Les exercices principaux comptent pour 1 série et les muscles secondaires pour 0,5. C'est un indicateur de suivi, pas une mesure médicale de fatigue.</p>`;
+}
 function renderMuscles() {
-  const weekStats = effectiveMuscleStats(getWeekSessions());
-  const allStats = effectiveMuscleStats(db.sessions);
-  const worked = Object.entries(weekStats).filter(([, value]) => value > 0).length;
-  const max = Math.max(1, ...Object.values(weekStats));
-  return `<div class="eyebrow">RÉPARTITION</div><h1>Suivi musculaire</h1><p class="page-subtitle">Les groupes sollicités dans tes séances.</p>
-    <div class="stats-grid"><div class="stat-card"><div class="stat-label">Groupes sollicités</div><div class="stat-value">${worked}</div><div class="stat-foot">Cette semaine</div></div><div class="stat-card"><div class="stat-label">Groupes disponibles</div><div class="stat-value">${MUSCLES.length}</div><div class="stat-foot">Dans le suivi</div></div></div>
-    <div class="section-head"><h2>Cette semaine</h2><span class="pill">Depuis lundi</span></div>
-    <div class="card"><div class="muscle-list">${MUSCLES.map((muscle) => { const val = weekStats[muscle]; return `<div class="muscle-row"><span class="muscle-name">${esc(muscle)}</span><div class="progress-track"><div class="progress-fill" style="width:${val ? Math.max(4,val/max*100) : 0}%"></div></div><span class="muscle-count">${val ? (Number.isInteger(val)?val:val.toFixed(1)) : '—'}</span></div>`; }).join('')}</div></div>
-    <div class="section-head"><h2>Depuis le début</h2></div><div class="card">${muscleBars(allStats)}<p class="muted" style="font-size:9px;margin:13px 0 0">Cumul indicatif de séries principales et secondaires (pondération 0,5 pour un muscle secondaire).</p></div>
-    <div class="notice" style="margin-top:13px">Ce suivi est une estimation à partir des muscles associés à chaque exercice dans ta bibliothèque. Tu peux modifier les muscles d'un exercice personnalisé lors de sa création.</div>`;
+  currentWeekMuscleStats = effectiveMuscleStats(getWeekSessions());
+  muscleViewerStatus = Object.fromEntries(MUSCLES.map((muscle) => [muscle, muscleStatus(currentWeekMuscleStats[muscle] || 0)]));
+  const worked = Object.entries(currentWeekMuscleStats).filter(([, value]) => value > 0).length;
+  return `<div class="eyebrow">ANALYSE CORPORELLE</div><h1>Carte musculaire</h1><p class="page-subtitle">Visualise les muscles sollicités cette semaine. Fais tourner le modèle pour voir tout le corps.</p>
+    <div class="stats-grid muscle-summary-grid"><div class="stat-card"><div class="stat-label">Groupes sollicités</div><div class="stat-value">${worked}</div><div class="stat-foot">Cette semaine</div></div><div class="stat-card"><div class="stat-label">Groupes suivis</div><div class="stat-value">${MUSCLES.length}</div><div class="stat-foot">Dans ton suivi</div></div></div>
+    <div class="muscle-legend"><span><i class="legend-dot rest"></i>Au repos</span><span><i class="legend-dot moderate"></i>Sollicité</span><span><i class="legend-dot high"></i>Bien travaillé</span></div>
+    <section class="muscle-model-card">
+      <div class="muscle-model-head"><div><strong>Modèle anatomique 3D</strong><small>Rotation libre à 360°</small></div><button class="muscle-reset" id="muscleReset" type="button" aria-label="Réinitialiser la rotation">↺ <span>Recentrer</span></button></div>
+      <div id="muscleViewer" class="muscle-viewer" aria-label="Modèle 3D du corps humain, à faire tourner avec le doigt ou la souris"><div class="muscle-viewer-loading">Chargement du modèle 3D…</div></div>
+      <div class="muscle-viewer-foot"><span id="muscleOrientation">VUE AVANT</span><span>Glisse pour faire tourner</span></div>
+    </section>
+    <section id="muscleDetail" class="muscle-detail-card" aria-live="polite"></section>
+    <div class="notice" style="margin-top:13px">La couleur est calculée à partir des séries enregistrées cette semaine : 0 = vert, moins de 5 séries équivalentes = orange, 5 ou plus = rouge. Les muscles secondaires comptent pour moitié. Appuie sur une zone du modèle pour afficher son détail.</div>`;
+}
+function initMuscleViewer() {
+  const mount = document.getElementById('muscleViewer');
+  if (!mount) return;
+  if (!window.THREE) {
+    mount.innerHTML = '<div class="muscle-viewer-loading">Le modèle 3D n’a pas pu se charger. Vérifie ta connexion internet puis actualise la page.</div>';
+    updateMuscleDetail(selectedMuscle);
+    return;
+  }
+  const THREE = window.THREE;
+  const scene = new THREE.Scene();
+  const camera = new THREE.PerspectiveCamera(39, 1, 0.1, 100);
+  camera.position.set(0, 0, 9.2);
+  camera.lookAt(0, -0.05, 0);
+  let renderer;
+  try {
+    renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'low-power' });
+  } catch (error) {
+    console.warn('WebGL indisponible :', error);
+    mount.innerHTML = '<div class="muscle-viewer-loading">Ce téléphone ou ce navigateur ne permet pas de lancer le modèle 3D. Essaie avec Chrome ou Safari à jour.</div>';
+    updateMuscleDetail(selectedMuscle);
+    return;
+  }
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  renderer.setClearColor(0x000000, 0);
+  renderer.outputColorSpace = THREE.SRGBColorSpace;
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 1.18;
+  renderer.domElement.setAttribute('aria-hidden', 'true');
+  renderer.domElement.style.touchAction = 'none';
+  mount.innerHTML = '';
+  mount.appendChild(renderer.domElement);
+
+  scene.add(new THREE.HemisphereLight(0xdce4f1, 0x222329, 2.15));
+  const keyLight = new THREE.DirectionalLight(0xffffff, 3.0);
+  keyLight.position.set(3.8, 5.2, 7);
+  scene.add(keyLight);
+  const rimLight = new THREE.DirectionalLight(0x9ca8c2, 1.65);
+  rimLight.position.set(-4.5, 1.4, -4.5);
+  scene.add(rimLight);
+  const fillLight = new THREE.DirectionalLight(0xffffff, 0.75);
+  fillLight.position.set(-4, -2.5, 5);
+  scene.add(fillLight);
+
+  const body = new THREE.Group();
+  scene.add(body);
+  const sphere = new THREE.SphereGeometry(1, 30, 22);
+  const baseMaterial = new THREE.MeshStandardMaterial({ color: 0x858990, roughness: 0.68, metalness: 0.08 });
+  const baseDarkMaterial = new THREE.MeshStandardMaterial({ color: 0x666a71, roughness: 0.72, metalness: 0.05 });
+  const muscleMeshes = [];
+  function addEllipsoid(parent, x, y, z, sx, sy, sz, material, rz = 0, rx = 0) {
+    const mesh = new THREE.Mesh(sphere, material);
+    mesh.position.set(x, y, z);
+    mesh.scale.set(sx, sy, sz);
+    mesh.rotation.z = rz;
+    mesh.rotation.x = rx;
+    parent.add(mesh);
+    return mesh;
+  }
+  function basePart(x, y, z, sx, sy, sz, dark = false, rz = 0) {
+    return addEllipsoid(body, x, y, z, sx, sy, sz, dark ? baseDarkMaterial : baseMaterial, rz);
+  }
+  function musclePart(muscle, x, y, z, sx, sy, sz, rz = 0, rx = 0) {
+    const status = muscleViewerStatus[muscle] || muscleStatus(0);
+    const material = new THREE.MeshStandardMaterial({ color: status.color, roughness: 0.58, metalness: 0.025, emissive: status.color, emissiveIntensity: selectedMuscle === muscle ? 0.12 : 0.035 });
+    const mesh = addEllipsoid(body, x, y, z, sx, sy, sz, material, rz, rx);
+    mesh.userData.muscle = muscle;
+    muscleMeshes.push(mesh);
+    return mesh;
+  }
+
+  // Silhouette de base, en gris neutre.
+  basePart(0, 1.12, 0, 0.73, 1.02, 0.39);
+  basePart(0, 1.47, 0.015, 0.72, 0.48, 0.39);
+  basePart(0, -0.12, 0, 0.59, 0.48, 0.34);
+  basePart(0, 2.06, 0, 0.19, 0.34, 0.2);
+  basePart(0, 2.55, 0, 0.31, 0.42, 0.27);
+  // Visage et oreilles : détails sobres de la sculpture.
+  basePart(-0.31, 2.55, 0, 0.055, 0.12, 0.075, true);
+  basePart(0.31, 2.55, 0, 0.055, 0.12, 0.075, true);
+  // Bras, mains et jambes.
+  [-1, 1].forEach((side) => {
+    basePart(side * 0.82, 1.48, 0, 0.29, 0.32, 0.29);
+    basePart(side * 0.98, 0.96, 0, 0.22, 0.53, 0.22, false, -side * 0.10);
+    basePart(side * 1.07, 0.40, 0, 0.18, 0.18, 0.18);
+    basePart(side * 1.15, -0.02, 0, 0.16, 0.48, 0.16, false, -side * 0.06);
+    basePart(side * 1.17, -0.48, 0.015, 0.12, 0.18, 0.11);
+    basePart(side * 1.19, -0.62, 0.04, 0.13, 0.19, 0.09);
+    basePart(side * 0.34, -0.94, 0, 0.31, 0.72, 0.30, false, -side * 0.025);
+    basePart(side * 0.35, -1.60, 0, 0.23, 0.22, 0.23);
+    basePart(side * 0.37, -2.15, 0, 0.22, 0.59, 0.22);
+    basePart(side * 0.37, -2.72, 0, 0.13, 0.22, 0.14);
+    basePart(side * 0.37, -2.98, 0.12, 0.17, 0.14, 0.34);
+  });
+
+  // Groupes musculaires visibles de face.
+  [-1, 1].forEach((side) => {
+    musclePart('Pectoraux', side * 0.35, 1.42, 0.365, 0.39, 0.27, 0.115, -side * 0.10);
+    musclePart('Épaules', side * 0.82, 1.51, 0.19, 0.27, 0.29, 0.19, -side * 0.10);
+    musclePart('Biceps', side * 0.97, 0.91, 0.165, 0.17, 0.37, 0.135, -side * 0.10);
+    musclePart('Avant-bras', side * 1.15, -0.03, 0.125, 0.135, 0.43, 0.12, -side * 0.055);
+    musclePart('Obliques', side * 0.48, 0.53, 0.285, 0.16, 0.37, 0.09, -side * 0.13);
+    musclePart('Quadriceps', side * 0.34, -0.99, 0.255, 0.225, 0.62, 0.125, -side * 0.035);
+    musclePart('Mollets', side * 0.37, -2.17, 0.145, 0.17, 0.48, 0.13, -side * 0.025);
+    // Abdominaux : trois segments de chaque côté.
+    [0.83, 0.56, 0.29].forEach((y) => musclePart('Abdominaux', side * 0.145, y, 0.388, 0.125, 0.125, 0.075));
+  });
+
+  // Groupes musculaires visibles de dos.
+  [-1, 1].forEach((side) => {
+    musclePart('Triceps', side * 0.98, 0.91, -0.16, 0.17, 0.39, 0.13, -side * 0.10);
+    musclePart('Avant-bras', side * 1.15, -0.03, -0.125, 0.135, 0.43, 0.12, -side * 0.055);
+    musclePart('Dos', side * 0.47, 1.14, -0.335, 0.32, 0.58, 0.105, -side * 0.11);
+    musclePart('Lombaires', side * 0.145, 0.43, -0.34, 0.115, 0.42, 0.085, -side * 0.025);
+    musclePart('Fessiers', side * 0.31, -0.28, -0.285, 0.29, 0.34, 0.12, -side * 0.06);
+    musclePart('Ischio-jambiers', side * 0.34, -1.00, -0.245, 0.22, 0.61, 0.12, -side * 0.035);
+    musclePart('Mollets', side * 0.37, -2.17, -0.14, 0.17, 0.48, 0.13, -side * 0.025);
+  });
+  musclePart('Dos', 0, 1.76, -0.355, 0.30, 0.43, 0.105);
+  musclePart('Dos', 0, 1.28, -0.38, 0.16, 0.48, 0.09);
+
+  // Le modèle est légèrement incliné pour mieux révéler son volume.
+  body.rotation.y = 0;
+  body.rotation.x = 0.015;
+
+  const raycaster = new THREE.Raycaster();
+  const pointer = new THREE.Vector2();
+  let dragging = false;
+  let moved = false;
+  let startX = 0;
+  let startY = 0;
+  let lastX = 0;
+  let lastY = 0;
+  let velocityY = 0;
+  let velocityX = 0;
+  let animationId = 0;
+  let disposed = false;
+
+  function updateOrientation() {
+    const label = document.getElementById('muscleOrientation');
+    if (!label) return;
+    const angle = ((body.rotation.y % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2);
+    const facing = Math.cos(angle);
+    label.textContent = facing > 0.72 ? 'VUE AVANT' : facing < -0.72 ? 'VUE ARRIÈRE' : 'VUE DE PROFIL';
+  }
+  function selectFromPointer(event) {
+    const rect = renderer.domElement.getBoundingClientRect();
+    pointer.x = ((event.clientX - rect.left) / rect.width) * 2 - 1;
+    pointer.y = -((event.clientY - rect.top) / rect.height) * 2 + 1;
+    raycaster.setFromCamera(pointer, camera);
+    const hit = raycaster.intersectObjects(muscleMeshes, false).find((item) => item.object.userData.muscle);
+    if (hit) {
+      updateMuscleDetail(hit.object.userData.muscle);
+      muscleMeshes.forEach((mesh) => { mesh.material.emissiveIntensity = mesh.userData.muscle === selectedMuscle ? 0.16 : 0.035; });
+    }
+  }
+  const onPointerDown = (event) => {
+    dragging = true;
+    moved = false;
+    startX = lastX = event.clientX;
+    startY = lastY = event.clientY;
+    velocityY = 0;
+    velocityX = 0;
+    renderer.domElement.classList.add('is-dragging');
+    renderer.domElement.setPointerCapture?.(event.pointerId);
+  };
+  const onPointerMove = (event) => {
+    if (!dragging) return;
+    const dx = event.clientX - lastX;
+    const dy = event.clientY - lastY;
+    if (Math.abs(event.clientX - startX) + Math.abs(event.clientY - startY) > 5) moved = true;
+    body.rotation.y += dx * 0.009;
+    body.rotation.x = Math.max(-0.32, Math.min(0.32, body.rotation.x + dy * 0.0045));
+    velocityY = dx * 0.0009;
+    velocityX = dy * 0.00035;
+    lastX = event.clientX;
+    lastY = event.clientY;
+    updateOrientation();
+  };
+  const onPointerUp = (event) => {
+    if (!dragging) return;
+    dragging = false;
+    renderer.domElement.classList.remove('is-dragging');
+    renderer.domElement.releasePointerCapture?.(event.pointerId);
+    if (!moved) selectFromPointer(event);
+  };
+  renderer.domElement.addEventListener('pointerdown', onPointerDown);
+  renderer.domElement.addEventListener('pointermove', onPointerMove);
+  renderer.domElement.addEventListener('pointerup', onPointerUp);
+  renderer.domElement.addEventListener('pointercancel', onPointerUp);
+
+  const reset = document.getElementById('muscleReset');
+  const onReset = () => { body.rotation.set(0, 0, 0); velocityY = 0; velocityX = 0; updateOrientation(); };
+  reset?.addEventListener('click', onReset);
+
+  function resize() {
+    const width = Math.max(1, mount.clientWidth);
+    const height = Math.max(1, mount.clientHeight);
+    camera.aspect = width / height;
+    camera.updateProjectionMatrix();
+    renderer.setSize(width, height, false);
+  }
+  const resizeObserver = window.ResizeObserver ? new ResizeObserver(resize) : null;
+  resizeObserver?.observe(mount);
+  if (!resizeObserver) window.addEventListener('resize', resize);
+  resize();
+
+  function animate() {
+    if (disposed) return;
+    animationId = requestAnimationFrame(animate);
+    if (!dragging) {
+      body.rotation.y += velocityY;
+      body.rotation.x = Math.max(-0.32, Math.min(0.32, body.rotation.x + velocityX));
+      velocityY *= 0.94;
+      velocityX *= 0.92;
+      if (Math.abs(velocityY) < 0.00002) velocityY = 0;
+      if (Math.abs(velocityX) < 0.00001) velocityX = 0;
+    }
+    updateOrientation();
+    renderer.render(scene, camera);
+  }
+  animate();
+  updateMuscleDetail(selectedMuscle);
+
+  muscleViewerCleanup = () => {
+    disposed = true;
+    cancelAnimationFrame(animationId);
+    resizeObserver?.disconnect();
+    if (!resizeObserver) window.removeEventListener('resize', resize);
+    renderer.domElement.removeEventListener('pointerdown', onPointerDown);
+    renderer.domElement.removeEventListener('pointermove', onPointerMove);
+    renderer.domElement.removeEventListener('pointerup', onPointerUp);
+    renderer.domElement.removeEventListener('pointercancel', onPointerUp);
+    reset?.removeEventListener('click', onReset);
+    muscleMeshes.forEach((mesh) => mesh.material.dispose());
+    sphere.dispose();
+    baseMaterial.dispose();
+    baseDarkMaterial.dispose();
+    renderer.dispose();
+  };
 }
 function renderHistory() { return renderSessions(); }
 function render() {
+  if (muscleViewerCleanup) { muscleViewerCleanup(); muscleViewerCleanup = null; }
   const pages = { accueil: renderHome, seances: renderSessions, exercices: renderExercises, records: renderRecords, muscles: renderMuscles, historique: renderHistory };
   app.innerHTML = (pages[currentView] || renderHome)();
   if (currentView === 'exercices') renderExercisesList();
+  if (currentView === 'muscles') initMuscleViewer();
   document.querySelectorAll('.nav-item').forEach((button) => button.classList.toggle('active', button.dataset.view === currentView || (currentView === 'historique' && button.dataset.view === 'seances')));
 }
 

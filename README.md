@@ -1,14 +1,22 @@
 # IRONLOG
 
-Carnet personnel de musculation et street workout, conçu en application web installable (PWA), sans framework ni abonnement.
+Carnet personnel de musculation et street workout, conçu comme une application web installable (PWA).
+
+## Fonctionnalités
+
+- Séances personnalisées et journal des séries.
+- Bibliothèque d'exercices salle et street workout.
+- Records personnels.
+- Suivi musculaire hebdomadaire avec un modèle anatomique 3D rotatif à 360°.
+- Couleurs musculaires automatiques : vert (aucune série suivie), orange (moins de 5 séries équivalentes), rouge (5 séries équivalentes ou plus).
+- Export et import des données d'entraînement.
 
 ## Mise en ligne avec GitHub Pages
 
 1. Dépose tous les fichiers de ce dossier à la racine du dépôt GitHub.
 2. Dans GitHub : **Settings → Pages**.
-3. Dans **Build and deployment**, sélectionne **Deploy from a branch**.
-4. Choisis la branche **main** et le dossier **/(root)**, puis enregistre.
-5. Attends la publication et ouvre l'URL GitHub Pages indiquée dans les paramètres.
+3. Sélectionne **Deploy from a branch**, branche **main**, dossier **/(root)**.
+4. Attends la publication GitHub Pages puis ouvre l'URL de ton dépôt.
 
 ## Installation sur téléphone
 
@@ -17,15 +25,8 @@ Carnet personnel de musculation et street workout, conçu en application web ins
 
 ## Données et confidentialité
 
-- Les séances et exercices personnalisés sont enregistrés dans le stockage local du navigateur (`localStorage`).
-- L'application n'envoie pas les données vers un serveur et ne nécessite pas de compte.
-- Utilise Paramètres → Exporter mes données pour télécharger un fichier de sauvegarde JSON.
-- Le dépôt GitHub est public pour utiliser GitHub Pages gratuitement : ne publie jamais de données personnelles dans les fichiers du dépôt.
-- Il n'y a pas de synchronisation automatique entre plusieurs appareils dans cette première version.
-
-## Fichiers
-
-- `index.html` : structure de l'application
-- `styles.css` : interface mobile noir et rouge
-- `app.js` : séances, bibliothèque, records, statistiques musculaires et sauvegarde locale
-- `manifest.json`, `service-worker.js`, `icon.svg` : installation et cache hors ligne
+- Les séances et exercices personnalisés sont enregistrés localement dans le navigateur (`localStorage`).
+- L'application n'envoie pas les données d'entraînement vers un serveur et ne nécessite pas de compte.
+- Les fichiers du dépôt GitHub sont publics pour utiliser GitHub Pages gratuitement : ne publie jamais de données personnelles dans le dépôt.
+- Il n'y a pas de synchronisation automatique entre plusieurs appareils.
+- Le modèle 3D s'appuie sur la bibliothèque Three.js chargée depuis jsDelivr ; une connexion internet est nécessaire au premier chargement du modèle.

@@ -1,4 +1,4 @@
-const CACHE_NAME = 'ironlog-shell-v1';
+const CACHE_NAME = 'ironlog-shell-v2';
 const APP_FILES = ['./', './index.html', './styles.css', './app.js', './manifest.json', './icon.svg', './icon-192.png', './icon-512.png', './apple-touch-icon.png'];
 
 self.addEventListener('install', (event) => {
