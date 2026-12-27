@@ -24,3 +24,8 @@ Cette version corrige l'effet « os blancs » visible dans le mode complet du mo
 Le modèle Écorché utilisé est constitué de meshes de muscles et de squelette, sans véritable enveloppe de peau. La V10 harmonise visuellement les surfaces osseuses/cartilagineuses qui servent de support ; elle ne transforme pas la géométrie osseuse en vrais muscles ou en peau. Le rendu final doit être vérifié dans le navigateur et sur le téléphone après publication.
 
 Voir `ATTRIBUTION.md` pour les crédits et licences du modèle anatomique.
+
+
+## V11 — uniform red anatomy support
+
+Les structures de support auparavant blanches (os, cartilages, dents et yeux) utilisent maintenant le même rouge `#d93642` que les muscles non sélectionnables. Le relief reste visible par de légères variations de luminosité en niveaux de gris multipliées par ce rouge. Cache du service worker incrémenté en V11.

@@ -437,45 +437,35 @@ function initMuscleViewer() {
     return Array.isArray(material) ? material.map(makeOne) : makeOne(material);
   }
 
-  // The upstream model has no skin layer: its skeleton is ivory by default.
-  // Keep it as an opaque backing to avoid holes, but recolour its vertex shades
-  // to a warm anatomical palette so bones/cartilage do not appear stark white.
-  function applyWarmSupportTissue(node, tissueName) {
-    const tissue = String(tissueName || 'bone').toLowerCase();
-    const palettes = {
-      bone:      { shadow: '#784744', highlight: '#d09286', flat: '#ad6860' },
-      cartilage: { shadow: '#9a5954', highlight: '#e0aaa0', flat: '#c27d73' },
-      tooth:     { shadow: '#794744', highlight: '#bd7d72', flat: '#a15f58' },
-      eye:       { shadow: '#493238', highlight: '#95605f', flat: '#71484a' }
-    };
-    const palette = palettes[tissue] || palettes.bone;
+  // Support meshes (bones, cartilage, teeth and eyes) use the SAME red material
+  // as the non-selectable muscles. Vertex luminance is kept only as a subtle
+  // grayscale relief, so no white/ivory support parts remain visible.
+  function applyNonSelectableRedTissue(node) {
+    const RED = NON_SELECTABLE_MUSCLE_COLOR;
     const geometry = node.geometry?.clone?.();
     if (geometry) node.geometry = geometry;
     const colorAttribute = geometry?.getAttribute('color');
     let vertexColors = false;
     if (colorAttribute && colorAttribute.itemSize >= 3) {
-      const dark = new THREE.Color(palette.shadow);
-      const light = new THREE.Color(palette.highlight);
       for (let i = 0; i < colorAttribute.count; i += 1) {
         const offset = i * colorAttribute.itemSize;
         const r = colorAttribute.array[offset];
         const g = colorAttribute.array[offset + 1];
         const b = colorAttribute.array[offset + 2];
         const luminance = Math.max(0, Math.min(1, r * 0.2126 + g * 0.7152 + b * 0.0722));
-        const tone = THREE.MathUtils.clamp((luminance - 0.12) / 0.88, 0, 1);
-        const shade = dark.clone().lerp(light, 0.16 + tone * 0.68);
-        colorAttribute.setXYZ(i, shade.r, shade.g, shade.b);
+        const shade = 0.72 + luminance * 0.28;
+        colorAttribute.setXYZ(i, shade, shade, shade);
       }
       colorAttribute.needsUpdate = true;
       vertexColors = true;
     }
     const material = new THREE.MeshStandardMaterial({
-      color: vertexColors ? 0xffffff : palette.flat,
+      color: RED,
       vertexColors,
-      roughness: 0.88,
-      metalness: 0,
-      emissive: new THREE.Color(palette.shadow),
-      emissiveIntensity: 0.018,
+      roughness: 0.82,
+      metalness: 0.0,
+      emissive: new THREE.Color(RED),
+      emissiveIntensity: 0.035,
       transparent: false,
       opacity: 1,
       alphaTest: 0,
@@ -737,7 +727,7 @@ function initMuscleViewer() {
           node.userData.ironlogSelectable = false;
           node.userData.ironlogMuscle = null;
           node.userData.ironlogMuscleKey = null;
-          applyWarmSupportTissue(node, meta.tissue || 'bone');
+          applyNonSelectableRedTissue(node);
           anatomyMeshes.push(node);
         } else if (layer.includes('muscle')) {
           const identity = anatomyMuscleIdentity(meta, node);
