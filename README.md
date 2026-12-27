@@ -1,32 +1,14 @@
-# IRONLOG
+# IRONLOG — mise à jour V4
 
-Carnet personnel de musculation et street workout, conçu comme une application web installable (PWA).
+Cette archive corrige le mélange des versions qui pouvait laisser apparaître l'ancien mannequin.
 
-## Fonctionnalités
+## Fichiers à téléverser à la racine du dépôt
 
-- Séances personnalisées et journal des séries.
-- Bibliothèque d'exercices salle et street workout.
-- Records personnels.
-- Suivi musculaire hebdomadaire avec un véritable modèle anatomique 3D rotatif à 360°, composé de muscles séparés et sélectionnables.
-- Couleurs musculaires automatiques : vert (aucune série suivie), orange (moins de 5 séries équivalentes), rouge (5 séries équivalentes ou plus).
-- Export et import des données d'entraînement.
+- `index.html` : pointe vers le nouveau fichier `app-v4.js`.
+- `app-v4.js` : application avec chargement du modèle anatomique Écorché.
+- `styles.css`, icônes, manifeste et `ATTRIBUTION.md`.
+- `service-worker.js` : cache `ironlog-shell-v4`, qui remplace l'ancien cache V3.
 
-## Mise en ligne avec GitHub Pages
+Téléverse tous les fichiers de cette archive à la racine de `ironlog` et valide avec **Commit changes**. L'ancien `app.js` peut rester dans le dépôt : `index.html` ne l'utilise plus.
 
-1. Dépose tous les fichiers de ce dossier à la racine du dépôt GitHub.
-2. Dans GitHub : **Settings → Pages**.
-3. Sélectionne **Deploy from a branch**, branche **main**, dossier **/(root)**.
-4. Attends la publication GitHub Pages puis ouvre l'URL de ton dépôt.
-
-## Installation sur téléphone
-
-- Android : ouvrir l'URL avec Chrome, puis menu ⋮ → Installer l'application / Ajouter à l'écran d'accueil.
-- iPhone : ouvrir l'URL avec Safari → Partager → Sur l'écran d'accueil.
-
-## Données et confidentialité
-
-- Les séances et exercices personnalisés sont enregistrés localement dans le navigateur (`localStorage`).
-- L'application n'envoie pas les données d'entraînement vers un serveur et ne nécessite pas de compte.
-- Les fichiers du dépôt GitHub sont publics pour utiliser GitHub Pages gratuitement : ne publie jamais de données personnelles dans le dépôt.
-- Il n'y a pas de synchronisation automatique entre plusieurs appareils.
-- Le modèle anatomique 3D Écorché est chargé depuis jsDelivr. Il contient des structures musculaires distinctes et est publié sous licence CC BY-SA 4.0 ; les crédits sont dans ATTRIBUTION.md. Une connexion internet est nécessaire pour charger le modèle et Three.js.
+Le modèle anatomique 3D Écorché est récupéré depuis jsDelivr à sa première ouverture. Une connexion Internet est donc nécessaire pour cette partie. Le modèle est sous licence CC BY-SA 4.0 ; voir `ATTRIBUTION.md`.

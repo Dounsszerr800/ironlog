@@ -25,9 +25,7 @@
         <button class="icon-btn" id="settingsBtn" aria-label="Paramètres" title="Paramètres">⚙</button>
       </div>
     </header>
-
     <main id="app" class="main-content" tabindex="-1"></main>
-
     <nav class="bottom-nav" aria-label="Navigation principale">
       <button class="nav-item active" data-view="accueil"><span class="nav-icon">⌂</span><span>Accueil</span></button>
       <button class="nav-item" data-view="seances"><span class="nav-icon">▤</span><span>Séances</span></button>
@@ -36,12 +34,11 @@
       <button class="nav-item" data-view="muscles"><span class="nav-icon">◉</span><span>Muscles</span></button>
     </nav>
   </div>
-
   <div id="modalRoot"></div>
   <input id="importFile" type="file" accept="application/json,.json" hidden>
   <script type="importmap">
     {"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.1/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.1/examples/jsm/"}}
   </script>
-  <script type="module" src="./app.js"></script>
+  <script type="module" src="./app-v4.js"></script>
 </body>
 </html>
