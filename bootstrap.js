@@ -4,5 +4,5 @@ import {isRecoveryRedirect} from './recovery-flow.js?v=27';
 if(isRecoveryRedirect(location.hash,location.search)){
   location.replace('./reset-password.html'+location.search+location.hash);
 }else{
-  import('./app.js?v=27');
+  import('./app.js?v=28');
 }

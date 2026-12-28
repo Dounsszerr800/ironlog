@@ -1,3 +1,20 @@
+# V28 — Interface mobile IRONLOG
+
+- Tous les menus de sélection de l'application utilisent un sélecteur IRONLOG noir et rouge : liste tactile, choix actif coché, recherche pour les longues listes, fermeture par croix ou clic extérieur, navigation clavier.
+- Les contrôles natifs restent la source de vérité pour les formulaires. Sur les navigateurs anciens ne supportant pas les dialogues, le menu d'origine reste disponible.
+- Design uniforme mobile-first : cartes, champs, boutons, barre de navigation, modales, calendrier et affichage des statistiques. Les champs date/heure gardent le calendrier natif de l'appareil.
+- Aucune migration de données : comptes, stockage local, synchronisation Supabase, Spotify, séances, records et récupération de mot de passe conservent leurs mécanismes V27.
+- Cache d'application mis à jour en V28.
+
+## Installation
+1. Décompresser l'archive.
+2. Dans le dépôt GitHub ironlog, téléverser tous les fichiers décompressés à la racine (remplacer les anciens et ajouter select-ui.js).
+3. Valider le commit, attendre la publication GitHub Pages et actualiser l'application.
+4. Sur téléphone, fermer et rouvrir l'application pour que le nouveau cache soit chargé. Ne pas effacer les données du navigateur.
+5. Les tests fonctionnels simulés passent ; vérifier visuellement les écrans sur le téléphone après publication.
+
+---
+
 # IRONLOG V27 — Mot de passe oublié
 
 ## Installation

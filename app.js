@@ -1,3 +1,4 @@
+import { initIronSelects } from './select-ui.js?v=28';
 import { createCloudSync } from './cloud.js?v=27';
 import { createSpotifyPanel } from './spotify.js?v=24';
 
@@ -1605,3 +1606,4 @@ if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.
 }
 
 render();
+initIronSelects();
