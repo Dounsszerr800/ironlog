@@ -26,3 +26,6 @@ Le code de visualisation affiche désormais les structures du squelette comme su
 
 ## Modifications visuelles IRONLOG V12
 Les maillages anatomiques d’origine restent attribués à leur auteur et soumis à leur licence d’origine. IRONLOG V12 applique une teinte rouge uniforme aux maillages non sélectionnables et aux structures de soutien ; cette recoloration ne change pas la géométrie ni la paternité du modèle.
+
+## IRONLOG V32
+Le modèle féminin est une adaptation géométrique stylisée à l'exécution du modèle Écorché, CC BY-SA 4.0 (https://creativecommons.org/licenses/by-sa/4.0/). Les maillages et métadonnées anatomiques source sont conservés. Les modifications de géométrie sont définies dans female-model.js et l'anatomie adaptée est distribuée sous CC BY-SA 4.0. Ce n'est pas un modèle féminin médicalement validé.
