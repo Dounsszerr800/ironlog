@@ -1,4 +1,5 @@
 import { createCloudSync } from './cloud.js?v=20';
+import { createSpotifyPanel } from './spotify.js?v=23';
 
 const STORAGE_KEY = 'ironlog-data-v1';
 const MUSCLES = ['Pectoraux', 'Deltoïdes', 'Coiffe des rotateurs', 'Trapèzes', 'Grands dorsaux', 'Rhomboïdes', 'Grand rond', 'Dentelé antérieur', 'Biceps', 'Triceps', 'Avant-bras', 'Mains', 'Abdominaux', 'Obliques', 'Lombaires', 'Érecteurs du rachis', 'Fessiers', 'Quadriceps', 'Adducteurs', 'Ischio-jambiers', 'Mollets', 'Tibial antérieur', 'Fibulaires', 'Pieds'];
@@ -303,6 +304,7 @@ function showToast(message) {
   toastTimer = setTimeout(() => toast?.remove(), 2600);
 }
 function setView(view) {
+  if (currentView !== view) spotify.collapse();
   currentView = view;
   document.querySelectorAll('.nav-item').forEach((button) => button.classList.toggle('active', button.dataset.view === view));
   render();
@@ -389,6 +391,7 @@ function renderHome() {
   const drafts = db.sessions.filter(x=>!isValidatedSession(x)).length;
   return `<div class="dashboard-title"><div><p class="date-line">${new Date().toLocaleDateString('fr-FR',{weekday:'long',day:'numeric',month:'long'})}</p><h1>Accueil</h1></div></div>
     ${renderChrono()}
+    ${spotify.renderCard()}
     <section class="week-panel"><div class="week-panel-head"><div><h2>Cette semaine</h2><p>${esc(period.label)}</p></div><span class="week-number">${week.length}<small>séance${week.length!==1?'s':''}</small></span></div><div class="week-actions"><button class="btn btn-secondary btn-full" data-action="new-session">Nouvelle séance <span aria-hidden="true">＋</span></button><button class="btn btn-quiet btn-full" data-action="nav-history">Mon historique <span aria-hidden="true">›</span></button></div>${drafts?`<button class="draft-link" data-action="nav-drafts"><span><i></i>${drafts} séance${drafts>1?'s':''} en brouillon</span><span>Voir ›</span></button>`:''}</section>
     <div class="stats-grid dashboard-stats">${statCard('Séries',sets,'Cette semaine')}${statCard('Exercices suivis',records,'Records enregistrés')}${statCard('Séances validées',getValidatedSessions().length,'Depuis le début')}${statCard('Brouillons',drafts,'Non comptabilisés')}</div>
     <div class="section-head"><h2>Muscles cette semaine</h2><button class="section-link" data-action="nav-muscles">Vue 3D ›</button></div>
@@ -1097,6 +1100,7 @@ function startNewSession() {
   window.scrollTo({ top: 0, behavior: 'instant' });
 }
 function renderBuilder() {
+  spotify.collapse();
   stopChronoRefresh();
   document.querySelectorAll('.nav-item').forEach((button) => button.classList.remove('active'));
   const options = allExercises().sort((a,b) => a.name.localeCompare(b.name,'fr')).map((exercise) => `<option value="${esc(exercise.id)}">${esc(exercise.name)} · ${esc(exercise.category)}</option>`).join('');
@@ -1391,9 +1395,10 @@ const cloud = createCloudSync({
     return true;
   },
   onStatus: refreshCloudStatus,
-  onAccount: () => { if (document.getElementById('cloudPanel')) openSettings(); },
+  onAccount: () => { spotify.ownerChanged(); if (document.getElementById('cloudPanel')) openSettings(); },
   onNotice: showToast
 });
+const spotify = createSpotifyPanel({getOwner:()=>cloud.user?.id||'local',notify:showToast});
 refreshCloudStatus(cloud.state);
 cloud.init();
 

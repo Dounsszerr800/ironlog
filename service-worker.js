@@ -1,5 +1,5 @@
-const CACHE_NAME = 'ironlog-shell-v22-chronometre';
-const APP_FILES = ['./', './index.html', './styles.css', './styles.css?v=22', './app.js', './app.js?v=22', './cloud.js?v=20', './manifest.json', './manifest.json?v=21', './icon.svg', './icon.svg?v=21', './icon-192.png', './icon-192.png?v=21', './icon-512.png', './icon-512.png?v=21', './apple-touch-icon.png', './apple-touch-icon.png?v=21', './ATTRIBUTION.md'];
+const CACHE_NAME = 'ironlog-shell-v23-spotify';
+const APP_FILES = ['./', './index.html', './styles.css', './styles.css?v=23', './app.js', './app.js?v=23', './cloud.js?v=20', './spotify.js?v=23', './manifest.json', './manifest.json?v=21', './icon.svg', './icon.svg?v=21', './icon-192.png', './icon-192.png?v=21', './icon-512.png', './icon-512.png?v=21', './apple-touch-icon.png', './apple-touch-icon.png?v=21', './ATTRIBUTION.md'];
 
 self.addEventListener('install', event => {
   event.waitUntil(caches.open(CACHE_NAME).then(cache => cache.addAll(APP_FILES)).then(() => self.skipWaiting()));
