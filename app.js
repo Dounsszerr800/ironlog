@@ -1202,12 +1202,22 @@ function validateSession(id) {
   session.completed = true; session.completedAt = new Date().toISOString(); session.updatedAt = new Date().toISOString();
   saveDB(); closeModal(); render(); showToast('Séance validée : muscles et records actualisés.');
 }
+function circuitDetailHTML(session) {
+  return session.circuits.map((c,ci)=>{
+    const items=session.exercises.filter(x=>x.circuitId===c.id);
+    const rounds=Math.max(0,...items.map(x=>x.sets.length));
+    const seconds=Math.max(0,Number(c.restRound)||0);
+    const rest=[Math.floor(seconds/60)?Math.floor(seconds/60)+' min':'',seconds%60?seconds%60+' s':''].filter(Boolean).join(' ');
+    return `<div style="margin:12px 0"><strong>Circuit ${ci+1} · ${rounds} tour${rounds!==1?'s':''}</strong>${Array.from({length:rounds},(_,i)=>`<div class="card" style="margin:8px 0;padding:12px"><strong style="color:#ef5555">TOUR ${i+1}</strong>${items.map(x=>{const set=x.sets.find(z=>z.round===i+1)||(!x.sets.some(z=>z.round!=null)?x.sets[i]:null);return set?`<div class="record-row" style="padding:7px 0"><span>${esc(x.name)}</span><strong>${set.seconds?esc(set.seconds)+' s':esc(set.reps)+' reps'}</strong></div>`:'';}).join('')}</div>${i<rounds-1&&seconds?`<div class="muted" style="text-align:center;padding:5px">Repos : ${rest}</div>`:''}`).join('')}</div>`;
+  }).join('');
+}
 function openSessionDetail(id) {
   const session = db.sessions.find((item) => item.id === id);
   if (!session) return;
   const validated = isValidatedSession(session);
-  const body = `<span class="pill">${esc(session.category)} · ${validated ? 'VALIDÉE' : 'BROUILLON'}</span><p>${formatDate(session.date,{weekday:'long',day:'numeric',month:'long',year:'numeric'})} · ${session.exercises.length} exercice${session.exercises.length>1?'s':''} · ${sessionSetCount(session)} séries</p>
-    ${session.exercises.map((item) => `<div class="card" style="margin:9px 0;padding:12px"><strong style="font-size:12px">${esc(item.name)}</strong><div class="muted" style="font-size:10px;margin:4px 0 8px">${esc(item.muscle)}</div>${item.sets.map((set,index) => `<div class="record-row" style="padding:7px 0"><small>Série ${index+1}</small><strong>${set.seconds?`${set.seconds} s`: `${set.weight} kg × ${set.reps}`}</strong></div>`).join('')}</div>`).join('')}
+  const circuitDetail=session.mode==='circuit' && Array.isArray(session.circuits) && session.exercises.every(x=>session.circuits.some(c=>c.id===x.circuitId));
+  const body = `<span class="pill">${esc(session.category)} · ${validated ? 'VALIDÉE' : 'BROUILLON'}</span><p>${formatDate(session.date,{weekday:'long',day:'numeric',month:'long',year:'numeric'})} · ${session.exercises.length} exercice${session.exercises.length>1?'s':''} · ${circuitDetail?session.circuits.reduce((n,c)=>n+Math.max(0,...session.exercises.filter(x=>x.circuitId===c.id).map(x=>x.sets.length)),0)+' tours':sessionSetCount(session)+' séries'}</p>
+    ${circuitDetail?circuitDetailHTML(session):session.exercises.map((item) => `<div class="card" style="margin:9px 0;padding:12px"><strong style="font-size:12px">${esc(item.name)}</strong><div class="muted" style="font-size:10px;margin:4px 0 8px">${esc(item.muscle)}</div>${item.sets.map((set,index) => `<div class="record-row" style="padding:7px 0"><small>Série ${index+1}</small><strong>${set.seconds?`${set.seconds} s`: `${set.weight} kg × ${set.reps}`}</strong></div>`).join('')}</div>`).join('')}
     ${session.notes ? `<p><strong style="color:var(--text)">Notes :</strong> ${esc(session.notes)}</p>` : ''}
     <p class="muted" style="font-size:10px">${validated ? 'Cette séance est prise en compte dans tes statistiques.' : 'Cette séance ne compte pas encore dans les statistiques ni les records.'}</p>`;
   const validateAction = validated ? '' : `<button class="btn btn-primary" data-action="validate-session" data-id="${esc(id)}">Valider la séance ✓</button>`;
