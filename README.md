@@ -1,3 +1,13 @@
+# V29 — Exercices par type de séance
+
+Dans « Créer une séance » ou « Modifier la séance », le champ Type filtre immédiatement la liste des mouvements, y compris les exercices personnalisés. Salle et Street workout affichent leur propre catégorie. Mixte réunit les deux et précise la catégorie de chaque mouvement.
+
+Changer le type conserve les exercices et les séries déjà ajoutés. Une sélection en attente est conservée uniquement si elle correspond au nouveau type. Un exercice créé depuis une séance Salle ou Street workout reprend automatiquement sa catégorie. En mode Mixte, on choisit la catégorie de l’exercice.
+
+Pour mettre à jour le site depuis la V28, publier les fichiers de cette archive à la racine du dépôt GitHub Pages. Les fichiers nécessaires à la mise à jour sont index.html, bootstrap.js, app.js et service-worker.js. Aucune modification de Supabase ou des données n’est nécessaire.
+
+---
+
 # V28 — Interface mobile IRONLOG
 
 - Tous les menus de sélection de l'application utilisent un sélecteur IRONLOG noir et rouge : liste tactile, choix actif coché, recherche pour les longues listes, fermeture par croix ou clic extérieur, navigation clavier.

@@ -1272,16 +1272,37 @@ function startNewSession(options = {}) {
   renderBuilder();
   window.scrollTo({ top: 0, behavior: 'instant' });
 }
+function matchesSessionType(exercise, category) {
+  return category === 'Mixte' || exercise.category === category;
+}
+function exerciseOptions(category, selectedId = '') {
+  const options = allExercises()
+    .filter(exercise => matchesSessionType(exercise, category))
+    .sort((a,b) => a.name.localeCompare(b.name, 'fr'))
+    .map(exercise => {
+      const suffix = category === 'Mixte' ? ' · ' + esc(exercise.category) : '';
+      const selected = exercise.id === selectedId ? ' selected' : '';
+      return `<option value="${esc(exercise.id)}"${selected}>${esc(exercise.name)}${suffix}</option>`;
+    });
+  return '<option value="">Choisir un mouvement…</option>' + options.join('');
+}
+function changeDraftCategory(category) {
+  if (!draft || !CALENDAR_LIFT_TYPES.has(category)) return;
+  draft.category = category;
+  // Only update the options. Keep the current sets, input focus and scroll position.
+  const picker = document.getElementById('exercisePicker');
+  if (picker) picker.innerHTML = exerciseOptions(category, picker.value);
+}
 function renderBuilder() {
   spotify.collapse();
   stopChronoRefresh();
   document.querySelectorAll('.nav-item').forEach((button) => button.classList.remove('active'));
-  const options = allExercises().sort((a,b) => a.name.localeCompare(b.name,'fr')).map((exercise) => `<option value="${esc(exercise.id)}">${esc(exercise.name)} · ${esc(exercise.category)}</option>`).join('');
+  const options = exerciseOptions(draft.category);
   app.innerHTML = `<div class="page-title-row"><div><div class="eyebrow">${editingSessionId ? 'MODIFIER L’ENTRAÎNEMENT' : 'NOUVEL ENTRAÎNEMENT'}</div><h1>${editingSessionId ? 'Modifier la séance' : 'Créer une séance'}</h1><p class="page-subtitle">Renseigne chaque série au fur et à mesure.</p></div><button class="back-btn" data-action="cancel-builder" aria-label="Retour">×</button></div>
     <div class="card"><label class="form-label" for="draftName">Nom de la séance</label><input id="draftName" class="field" maxlength="55" value="${esc(draft.name)}" placeholder="Ex. Haut du corps"><div class="field-row"><div><label class="form-label" for="draftDate">Date</label><input id="draftDate" class="field" type="date" value="${esc(draft.date)}"></div><div><label class="form-label" for="draftCategory">Type</label><select id="draftCategory" class="field"><option ${draft.category==='Salle'?'selected':''}>Salle</option><option ${draft.category==='Street workout'?'selected':''}>Street workout</option><option ${draft.category==='Mixte'?'selected':''}>Mixte</option></select></div></div></div>
     <div class="section-head"><h2>Exercices et séries</h2><span class="muted" style="font-size:10px">${draft.exercises.length} ajouté${draft.exercises.length>1?'s':''}</span></div>
     <div id="builderExercises">${draft.exercises.map((item, index) => builderExerciseHTML(item, index)).join('')}</div>
-    <div class="add-exercise-panel"><label class="form-label" for="exercisePicker" style="margin-top:0">Ajouter un exercice</label><div class="add-exercise-row"><select class="field" id="exercisePicker"><option value="">Choisir un mouvement…</option>${options}</select><button class="btn btn-secondary" data-action="builder-add">Ajouter</button></div><button class="section-link" data-action="add-exercise" style="margin-top:7px">＋ Créer un exercice personnalisé</button></div>
+    <div class="add-exercise-panel"><label class="form-label" for="exercisePicker" style="margin-top:0">Ajouter un exercice</label><div class="add-exercise-row"><select class="field" id="exercisePicker">${options}</select><button class="btn btn-secondary" data-action="builder-add">Ajouter</button></div><button class="section-link" data-action="add-exercise" style="margin-top:7px">＋ Créer un exercice personnalisé</button></div>
     <label class="form-label" for="draftNotes">Notes (facultatif)</label><textarea id="draftNotes" class="field" placeholder="Sensations, technique, remarques…">${esc(draft.notes)}</textarea>
     <div class="sticky-save"><button class="btn btn-primary btn-full" data-action="save-session">${editingSessionId ? 'Enregistrer les modifications' : 'Enregistrer la séance'}</button></div>`;
 }
@@ -1292,6 +1313,10 @@ function builderExerciseHTML(item, index) {
 function addExerciseToDraft(id) {
   const exercise = allExercises().find((item) => item.id === id);
   if (!exercise) return;
+  if (!matchesSessionType(exercise, draft.category)) {
+    showToast('Choisis le type Mixte pour ajouter cet exercice.');
+    return;
+  }
   if (draft.exercises.some((item) => item.exerciseId === id)) { showToast('Exercice déjà présent dans la séance.'); return; }
   draft.exercises.push({ exerciseId: exercise.id, name: exercise.name, category: exercise.category, muscle: exercise.muscle, secondary: [...(exercise.secondary || [])], sets: [{ weight: '0', reps: '' }, { weight: '0', reps: '' }, { weight: '0', reps: '' }] });
 }
@@ -1362,7 +1387,11 @@ function openSessionDetail(id) {
   openModal(esc(session.name), body, `${validateAction}<button class="btn btn-secondary" data-action="edit-session" data-id="${esc(id)}">Modifier</button><button class="btn btn-danger" data-action="delete-session" data-id="${esc(id)}">Supprimer</button>`);
 }
 function openAddExercise() {
-  const body = `<form id="newExerciseForm"><label class="form-label" for="newExName">Nom de l'exercice</label><input class="field" id="newExName" name="name" maxlength="50" required placeholder="Ex. Tractions prise neutre"><div class="field-row"><div><label class="form-label" for="newExCategory">Catégorie</label><select class="field" id="newExCategory" name="category"><option>Salle</option><option>Street workout</option></select></div><div><label class="form-label" for="newExMuscle">Muscle principal</label><select class="field" id="newExMuscle" name="muscle">${MUSCLES.map((muscle) => `<option>${esc(muscle)}</option>`).join('')}</select></div></div><label class="form-label" for="newExSecondary">Muscles secondaires (facultatif)</label><input class="field" id="newExSecondary" name="secondary" placeholder="Ex. Biceps, Avant-bras"><label class="form-label" for="newExEquipment">Matériel (facultatif)</label><input class="field" id="newExEquipment" name="equipment" placeholder="Ex. Barre de traction"><label class="form-label" for="newExType">Objectif (facultatif)</label><select class="field" id="newExType" name="type"><option>Force</option><option>Hypertrophie</option><option>Endurance</option><option>Explosivité</option><option>Gainage</option></select><button class="btn btn-primary btn-full" style="margin-top:16px" type="submit">Enregistrer l'exercice</button></form>`;
+  const fixedCategory = draft && ['Salle', 'Street workout'].includes(draft.category);
+  const categoryField = fixedCategory
+    ? `<input class="field" id="newExCategory" name="category" value="${esc(draft.category)}" readonly>`
+    : '<select class="field" id="newExCategory" name="category"><option>Salle</option><option>Street workout</option></select>';
+  const body = `<form id="newExerciseForm"><label class="form-label" for="newExName">Nom de l'exercice</label><input class="field" id="newExName" name="name" maxlength="50" required placeholder="Ex. Tractions prise neutre"><div class="field-row"><div><label class="form-label" for="newExCategory">Catégorie</label>${categoryField}</div><div><label class="form-label" for="newExMuscle">Muscle principal</label><select class="field" id="newExMuscle" name="muscle">${MUSCLES.map((muscle) => `<option>${esc(muscle)}</option>`).join('')}</select></div></div><label class="form-label" for="newExSecondary">Muscles secondaires (facultatif)</label><input class="field" id="newExSecondary" name="secondary" placeholder="Ex. Biceps, Avant-bras"><label class="form-label" for="newExEquipment">Matériel (facultatif)</label><input class="field" id="newExEquipment" name="equipment" placeholder="Ex. Barre de traction"><label class="form-label" for="newExType">Objectif (facultatif)</label><select class="field" id="newExType" name="type"><option>Force</option><option>Hypertrophie</option><option>Endurance</option><option>Explosivité</option><option>Gainage</option></select><button class="btn btn-primary btn-full" style="margin-top:16px" type="submit">Enregistrer l'exercice</button></form>`;
   openModal('Ajouter un exercice', body);
 }
 function cloudPanel() {
@@ -1518,7 +1547,8 @@ document.addEventListener('click', (event) => {
   else if (action === 'save-session') { saveSession(); }
   else if (action === 'use-exercise') {
     const exercise = allExercises().find((item) => item.id === id); closeModal();
-    if (!draft) { startNewSession(); }
+    if (!exercise) return;
+    if (!draft) startNewSession({category: exercise.category});
     addExerciseToDraft(id); renderBuilder();
   }
   else if (action === 'delete-session') {
@@ -1556,7 +1586,7 @@ document.addEventListener('change', (event) => {
   if (event.target.id === 'calStatus') { const repeat=document.getElementById('calRepeat'); if(repeat){repeat.disabled=event.target.value==='done';if(repeat.disabled)repeat.value='1';} return; }
   if (event.target.id === 'recordExercise') { recordExerciseId=event.target.value; render(); return; }
   if (event.target.id === 'draftDate' && draft) draft.date = event.target.value;
-  if (event.target.id === 'draftCategory' && draft) draft.category = event.target.value;
+  if (event.target.id === 'draftCategory') changeDraftCategory(event.target.value);
   if (event.target.id === 'importFile') { importData(event.target.files?.[0]); event.target.value = ''; }
 });
 document.addEventListener('submit', (event) => {
