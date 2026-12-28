@@ -10,7 +10,7 @@
   <link rel="apple-touch-icon" href="./apple-touch-icon.png?v=21">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-  <link rel="stylesheet" href="./styles.css?v=23">
+  <link rel="stylesheet" href="./styles.css?v=24">
   <title>IRONLOG — Training log</title>
 </head>
 <body>
@@ -34,23 +34,11 @@
       <button class="nav-item" data-view="muscles"><span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="4" r="2"/><path d="M6 9h12l2 5m-16 0 2-5m6-1v7m-4-4 1 5-2 5m9-10-1 5 2 5m-8-5h6"/></svg></span><span>Muscles</span></button>
     </nav>
   </div>
-  <aside id="spotifyDock" class="spotify-dock" aria-label="Lecteur Spotify" hidden>
-    <div class="spotify-dock-header">
-      <div class="spotify-dock-heading"><strong>Spotify</strong><small id="spotifyDockName">Lecteur</small></div>
-      <button type="button" id="spotifyDockToggle" class="btn btn-quiet btn-small" data-action="spotify-dock-toggle" aria-controls="spotifyDockBody" aria-expanded="true">Réduire</button>
-      <button type="button" class="spotify-close" data-action="spotify-close" aria-label="Fermer le lecteur Spotify">×</button>
-    </div>
-    <div id="spotifyDockBody" class="spotify-dock-body">
-      <div id="spotifyFrameHost" class="spotify-frame-host"></div>
-      <a id="spotifyDockExternal" class="btn btn-secondary btn-full" target="_blank" rel="noopener noreferrer">Ouvrir dans Spotify ↗</a>
-      <p class="spotify-caption">Si Spotify limite le lecteur à un extrait, ouvre l’application Spotify pour écouter selon ton abonnement.</p>
-    </div>
-  </aside>
   <div id="modalRoot"></div>
   <input id="importFile" type="file" accept="application/json,.json" hidden>
   <script type="importmap">
     {"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.1/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.1/examples/jsm/"}}
   </script>
-  <script type="module" src="./app.js?v=23"></script>
+  <script type="module" src="./app.js?v=24"></script>
 </body>
 </html>

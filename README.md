@@ -1,23 +1,13 @@
-# IRONLOG V23 — Lecteur officiel Spotify
-
-## Utilisation
-1. Ouvre Spotify et sélectionne une playlist, un album ou un titre.
-2. Choisis Partager → Copier le lien.
-3. Dans IRONLOG, dans Accueil sous Chronomètre, colle le lien dans la section Spotify, ajoute un nom si tu veux, puis clique sur Ajouter et ouvrir.
-4. Le lecteur officiel Spotify s'ouvre dans IRONLOG. Utilise ses commandes, ou ouvre Spotify depuis le bouton prévu.
-5. Le lecteur peut être réduit pour accéder aux autres écrans d'IRONLOG. Le cadre Spotify n'est pas recréé lors de la navigation interne ou d'un rafraîchissement du contenu dû au cloud. Le bouton × ferme et décharge le lecteur.
-
-Chaque compte IRONLOG peut sauvegarder jusqu'à 20 liens sur son appareil. Les liens ne sont pas synchronisés dans le cloud. Les URL courtes spotify.link ne sont pas résolues : ouvre le lien dans Spotify pour copier une adresse complète open.spotify.com. IRONLOG ne reçoit ni ne conserve de mot de passe, de token Spotify, ni de fichier audio.
-
-**Limites importantes :** l'intégration utilise uniquement le lecteur fourni par Spotify. Il ne s'agit pas d'une télécommande de l'application Spotify déjà ouverte. Les fonctionnalités, publicités, authentification, droits, durée de lecture et commandes disponibles sont déterminés par Spotify selon le compte et l'appareil. Certains navigateurs ou comptes ne permettent que des extraits ou l'ouverture de Spotify. Les restrictions d'abonnement ne sont pas contournées. La continuité de lecture dans le lecteur réduit ou lorsque le navigateur est en arrière-plan dépend également de Spotify et du système mobile. Une actualisation complète de la page ferme le lecteur ; les liens sauvegardés restent disponibles.
-
-Référence officielle : https://developer.spotify.com/personal/documentation/embeds/tutorials/creating-an-embed
-
-## Mise à jour
-Décompresse cette archive et dépose tous ses fichiers à la racine du dépôt GitHub IRONLOG, notamment le nouveau fichier spotify.js. Valide les modifications, attends la publication puis actualise l'application. Aucun changement de Supabase ou compte supplémentaire pour IRONLOG. Le cloud et les séances sont inchangés.
-
-## Vérifications
-Tests simulés : validation stricte des liaisons Spotify, ouverture volontaire du lecteur officiel, réduction sans recréation de l'iframe, sélection et retrait de liens, conservation locale, séparation des comptes, préservation du chrono, du radar et du catalogue d'exercices, tests cloud V19. La lecture audio réelle, les commandes disponibles selon l'abonnement et le rendu sur téléphone doivent être vérifiés après publication par l'utilisateur.
+# IRONLOG V24 — Spotify Connect (télécommande)
+- Remplace le lecteur V23 à liens par une connexion officielle OAuth PKCE, sans secret client. Le Client ID public de l'application Spotify IRONLOG est préconfiguré.
+- Dans Spotify for Developers, l'URI de redirection doit être exactement : https://dounsszerr800.github.io/ironlog/spotify-callback.html
+- Installe tous les fichiers à la racine du dépôt GitHub existant (notamment les fichiers spotify-auth.js et spotify-callback.html/.js). Ne modifie pas Supabase. Conserve une sauvegarde JSON de tes séances.
+- Sur IRONLOG, connecte-toi à ton compte IRONLOG puis, dans Accueil, accepte les conditions de l'intégration et sélectionne Connecter Spotify. Autorise l'application dans Spotify. Démarre ensuite une musique depuis l'application officielle Spotify.
+- Le lecteur montre l'état de lecture, la pochette, le titre et l'artiste ; les commandes passent par l'API Spotify sur l'appareil actif. Il ne diffuse pas lui-même l'audio Spotify. La progression est mise à jour localement entre les lectures de l'état. Les appels automatiques cessent quand l'accueil n'est plus visible.
+- Les commandes nécessitent un compte Spotify Premium et un appareil actif compatible ; le mode Personal autorise le propriétaire et jusqu'à cinq utilisateurs ajoutés manuellement dans User Management. Les limites et restrictions de Spotify sont respectées, y compris les refus et les quotas.
+- Les jetons sont stockés sous forme chiffrée dans IndexedDB sur cet appareil, séparés par compte IRONLOG, jamais dans Supabase. Il faut relier Spotify sur chaque appareil ; l'autorisation reste valable jusqu'à sa révocation, expiration ou suppression du stockage. Le bouton Déconnecter supprime la connexion locale ; Spotify permet aussi de révoquer l'accès du compte.
+- Si l'ouverture de Spotify depuis une PWA mobile change de navigateur et sépare les stockages, effectue la connexion dans le même navigateur (Safari/Chrome) que celui où tu utilises IRONLOG. Cette configuration peut nécessiter une nouvelle autorisation.
+- Avant de partager l'intégration, vérifie les conditions et le texte de confidentialité fournis, et les autorisations de ton application Spotify.
 
 ---
 
@@ -135,3 +125,4 @@ Le projet Supabase personnel IRONLOG est préconfiguré avec son URL publique et
 - La table ironlog_data doit avoir les règles RLS par utilisateur configurées dans Supabase. L’accès aux données cloud d’autrui est interdit par ces règles.
 - L’export JSON indépendant reste conseillé avant une suppression, un import ou une mise à jour.
 - Vérification : syntaxe JavaScript et tests de synchronisation simulée (fusion, suppression, conflits, nouvelle tentative concurrente, réception, modifications pendant le réseau et séparation des comptes). Le test réel de connexion/synchronisation nécessite ton compte et le déploiement GitHub.
+

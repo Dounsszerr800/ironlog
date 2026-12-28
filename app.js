@@ -1,5 +1,5 @@
 import { createCloudSync } from './cloud.js?v=20';
-import { createSpotifyPanel } from './spotify.js?v=23';
+import { createSpotifyPanel } from './spotify.js?v=24';
 
 const STORAGE_KEY = 'ironlog-data-v1';
 const MUSCLES = ['Pectoraux', 'Deltoïdes', 'Coiffe des rotateurs', 'Trapèzes', 'Grands dorsaux', 'Rhomboïdes', 'Grand rond', 'Dentelé antérieur', 'Biceps', 'Triceps', 'Avant-bras', 'Mains', 'Abdominaux', 'Obliques', 'Lombaires', 'Érecteurs du rachis', 'Fessiers', 'Quadriceps', 'Adducteurs', 'Ischio-jambiers', 'Mollets', 'Tibial antérieur', 'Fibulaires', 'Pieds'];
@@ -1065,6 +1065,7 @@ function render() {
   const pages = { accueil: renderHome, seances: renderSessions, exercices: renderExercises, records: renderRecords, muscles: renderMuscles, historique: renderHistory };
   app.innerHTML = (pages[currentView] || renderHome)();
   syncChronoUI();
+  spotify.afterRender();
   if (currentView === 'exercices') renderExercisesList();
   if (currentView === 'muscles') initMuscleViewer();
   document.querySelectorAll('.nav-item').forEach(button=>{
@@ -1398,7 +1399,7 @@ const cloud = createCloudSync({
   onAccount: () => { spotify.ownerChanged(); if (document.getElementById('cloudPanel')) openSettings(); },
   onNotice: showToast
 });
-const spotify = createSpotifyPanel({getOwner:()=>cloud.user?.id||'local',notify:showToast});
+const spotify = createSpotifyPanel({getOwner:()=>cloud.user?.id||null,notify:showToast});
 refreshCloudStatus(cloud.state);
 cloud.init();
 
