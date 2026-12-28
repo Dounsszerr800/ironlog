@@ -35,3 +35,6 @@ Adaptation des normales originales à la déformation en précision flottante, s
 
 ## V34
 Silhouette féminine originale générée dans female-model.js avec combinaison intégrale et panneaux de suivi stylisés. Elle remplace la déformation V32. Le modèle masculin conserve ses attributions.
+
+## V35
+La silhouette féminine en combinaison est une création 3D originale pour IRONLOG. Sa géométrie et les 11 zones de sélection sont intégrées à atlas35.glb, compressé avec gltfpack. Cette carte est une représentation stylisée pour le suivi des séances. Le modèle masculin Écorché conserve les attributions et licences indiquées ci-dessus.

@@ -1,3 +1,13 @@
+# IRONLOG V35 — Carte féminine 3D
+
+Décompresser l’archive et envoyer les fichiers à la racine du dépôt GitHub Pages. Inclure impérativement atlas35.glb, index.html, app.js, bootstrap.js et service-worker.js. Valider avec Commit changes. L’ancien fichier female-model.js n’est plus appelé. Aucune modification de Supabase n’est nécessaire.
+
+Dans Paramètres, choisir Femme, puis ouvrir Muscles. Le titre affiche V35. Glisser pour tourner et toucher un groupe pour voir sa fiche. Les reliefs à gauche et à droite restent associés à une seule sélection. Les zones de la combinaison sont des repères graphiques de suivi sportif.
+
+Le modèle féminin est inclus dans cette archive. Pour le premier chargement, garder une connexion internet pour les bibliothèques 3D. Ne pas effacer les données du navigateur pour actualiser l’application.
+
+---
+
 # V29 — Exercices par type de séance
 
 Dans « Créer une séance » ou « Modifier la séance », le champ Type filtre immédiatement la liste des mouvements, y compris les exercices personnalisés. Salle et Street workout affichent leur propre catégorie. Mixte réunit les deux et précise la catégorie de chaque mouvement.
