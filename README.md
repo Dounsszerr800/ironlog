@@ -1,3 +1,11 @@
+# IRONLOG V21 — Logo haltère
+
+Le logo E est remplacé par une haltère rouge sur fond noir dans l’en-tête, l’onglet du navigateur et les icônes de l’application installée. Les fichiers d’icônes sont versionnés pour faciliter leur actualisation. Aucun autre changement dans l’interface, le code des séances, les graphiques, le modèle 3D ou le cloud.
+
+Installe les fichiers de cette archive à la racine du dépôt GitHub existant, comme pour la V20. Actualise ensuite l’application. Si le raccourci du téléphone conserve l’ancienne icône, attends son actualisation ou recrée le raccourci seulement après avoir vérifié que les données sont synchronisées et exporté une sauvegarde JSON.
+
+---
+
 # IRONLOG V20 — Interface et graphiques
 
 ## Mise à jour depuis la V19
