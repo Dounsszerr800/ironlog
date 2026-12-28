@@ -767,3 +767,29 @@ body.iron-picker-open {overflow:hidden;overscroll-behavior:none}
  .iron-picker-handle {display:none}
 }
 @keyframes iron-picker-in {from {opacity:0;transform:translateY(12px)}to {opacity:1;transform:translateY(0)}}
+
+/* V37 · Carte musculaire */
+.ink-card {background:#1d1b20;border-color:#353239}
+.ink-card .muscle-model-head {gap:6px;flex-wrap:nowrap}
+.ink-card .muscle-model-head strong {font-size:13px}
+.ink-card .muscle-model-head small {font-size:9px;letter-spacing:1px;color:#aca7b0}
+.ink-controls {display:flex;align-items:center;gap:6px}
+.ink-controls .muscle-reset {margin:0;min-height:40px;padding:0 12px;font-size:12px;background:#28262b;white-space:nowrap;border-color:#444049}
+.ink-controls .muscle-reset[aria-pressed=true] {border-color:#ff6453;background:#411f23;color:#ff9a8c}
+.ink-controls #muscleReset {font-size:20px;min-width:40px;line-height:1}
+.ink-card[data-double=true] .muscle-viewer {height:clamp(265px,94vw,560px);min-height:0}
+.ink-card .muscle-viewer-foot {color:#b6b3be;font-size:10px;gap:8px;letter-spacing:0}
+.muscle-legend {gap:6px 12px;display:flex;font-size:11px;justify-content:space-between}
+.muscle-legend .legend-dot {box-shadow:none;width:9px;height:9px}
+.muscle-legend .rest {background:#49474d;border:1px solid #736f76}
+.muscle-legend .light {background:#876c30}
+.muscle-legend .moderate {background:#ffdb30}
+.muscle-legend .high {background:#ff604b}
+.muscle-group-picker button[aria-pressed=true] {color:#ffb4aa;background:#442021;border-color:#ff604b;box-shadow:none}
+@media(max-width:360px) {
+  .ink-card .muscle-model-head {padding:10px 9px 0}
+  .ink-controls .muscle-reset {padding:0 8px}
+  .muscle-legend {font-size:10px;gap:5px}
+}
+.ink-card .muscle-model-head {padding-bottom:8px}
+.ink-card .muscle-viewer-foot {padding-top:6px}

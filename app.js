@@ -1,5 +1,6 @@
+import { inkPanel, inkShell } from './ink37.js';
 import { initIronSelects } from './select-ui.js?v=28';
-import { createCloudSync } from './cloud.js?v=36';
+import { createCloudSync } from './cloud.js?v=37';
 import { createSpotifyPanel } from './spotify.js?v=24';
 
 const STORAGE_KEY = 'ironlog-data-v1';
@@ -17,11 +18,8 @@ const MUSCLE_VIEW_GROUPS = [
   { key: 'Pectoraux', label: 'Pectoraux', sources: ['Pectoraux'] },
   { key: 'Avant-bras', label: 'Avant-bras', sources: ['Avant-bras'] }
 ];
-const MUSCLE_VIEW_GROUP_BY_SOURCE = new Map(MUSCLE_VIEW_GROUPS.flatMap((group) => group.sources.map((source) => [source, group.key])));
 const MUSCLE_VIEW_GROUP_BY_KEY = new Map(MUSCLE_VIEW_GROUPS.map((group) => [group.key, group]));
-const NON_SELECTABLE_MUSCLE_COLOR = '#70121b';
-const RESTING_MUSCLE_COLOR = '#174b2d';
-const SELECTED_RESTING_MUSCLE_COLOR = '#23623b';
+const RESTING_MUSCLE_COLOR = '#49474d';
 const LEGACY_MUSCLE_ALIASES = {
   'Dos': ['Grands dorsaux', 'Trapèzes', 'Rhomboïdes', 'Érecteurs du rachis'],
   'Épaules': ['Deltoïdes', 'Coiffe des rotateurs']
@@ -170,7 +168,7 @@ let muscleViewerCleanup = null;
 let currentWeekMuscleStats = {};
 let muscleViewerStatus = {};
 let muscleViewerRefresh = null;
-const ANATOMY_MODEL_URL = 'https://cdn.jsdelivr.net/gh/Charleeh/ecorche@main/model/ecorche.meshopt.glb';
+let pairedView = window.matchMedia('(min-width: 600px)').matches;
 
 
 const app = document.getElementById('app');
@@ -652,71 +650,13 @@ function renderRecords() {
 }
 function muscleStatus(value) {
   if (value <= 0) return { key: 'rest', label: 'Au repos', color: RESTING_MUSCLE_COLOR };
-  if (value < 5) return { key: 'moderate', label: 'Un peu travaillé', color: '#ffad42' };
-  return { key: 'high', label: 'Bien travaillé', color: '#c65a12' };
-}
-function muscleVolumeText(value) {
-  return `${Number.isInteger(value) ? value : value.toFixed(1)} série${value === 1 ? '' : 's'} équivalente${value === 1 ? '' : 's'}`;
-}
-function cleanAnatomyName(rawName) {
-  return String(rawName || '')
-    .replace(/[_-]+/g, ' ')
-    .replace(/^(left|right|midline)\s+/i, '')
-    .replace(/\s*\(\d+\)$/i, '')
-    .replace(/\s+/g, ' ')
-    .trim();
-}
-function anatomyStructureLabel(rawName) {
-  if (!rawName) return 'Choisis un muscle sur le modèle';
-  const clean = cleanAnatomyName(rawName);
-  const name = clean.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, ' ');
-  const labels = [
-    [/pectoralis major/, 'Grand pectoral'], [/pectoralis minor/, 'Petit pectoral'],
-    [/latissimus dorsi/, 'Grand dorsal'], [/trapezius/, 'Trapèze'],
-    [/rhomboid major/, 'Rhomboïde majeur'], [/rhomboid minor/, 'Rhomboïde mineur'],
-    [/teres major/, 'Grand rond'], [/teres minor/, 'Petit rond'],
-    [/serratus anterior/, 'Dentelé antérieur'], [/serratus posterior superior/, 'Dentelé postérieur supérieur'], [/serratus posterior inferior/, 'Dentelé postérieur inférieur'],
-    [/deltoid/, 'Deltoïde'], [/supraspinatus/, 'Supra-épineux'], [/infraspinatus/, 'Infra-épineux'], [/subscapularis/, 'Subscapulaire'],
-    [/biceps brachii/, 'Biceps brachial'], [/triceps brachii/, 'Triceps brachial'], [/brachialis/, 'Brachial'], [/brachioradialis/, 'Brachio-radial'],
-    [/pronator teres/, 'Rond pronateur'], [/pronator quadratus/, 'Carré pronateur'], [/supinator/, 'Supinateur'],
-    [/flexor carpi radialis/, 'Fléchisseur radial du carpe'], [/flexor carpi ulnaris/, 'Fléchisseur ulnaire du carpe'], [/palmaris longus/, 'Long palmaire'],
-    [/extensor carpi radialis longus/, 'Long extenseur radial du carpe'], [/extensor carpi radialis brevis/, 'Court extenseur radial du carpe'], [/extensor carpi ulnaris/, 'Extenseur ulnaire du carpe'],
-    [/rectus abdominis/, 'Droit de l’abdomen'], [/external oblique/, 'Oblique externe'], [/internal oblique/, 'Oblique interne'], [/transversus abdominis/, 'Transverse de l’abdomen'],
-    [/erector spinae/, 'Érecteurs du rachis'], [/iliocostalis/, 'Ilio-costal'], [/longissimus/, 'Longissimus'], [/spinalis/, 'Épineux'], [/multifidus/, 'Multifide'], [/quadratus lumborum/, 'Carré des lombes'],
-    [/gluteus maximus/, 'Grand fessier'], [/gluteus medius/, 'Moyen fessier'], [/gluteus minimus/, 'Petit fessier'],
-    [/adductor magnus/, 'Grand adducteur'], [/adductor longus/, 'Long adducteur'], [/adductor brevis/, 'Court adducteur'], [/gracilis/, 'Gracile'], [/pectineus/, 'Pectiné'],
-    [/rectus femoris/, 'Droit fémoral'], [/vastus lateralis/, 'Vaste latéral'], [/vastus medialis/, 'Vaste médial'], [/vastus intermedius/, 'Vaste intermédiaire'],
-    [/biceps femoris/, 'Biceps fémoral'], [/semitendinosus/, 'Semi-tendineux'], [/semimembranosus/, 'Semi-membraneux'],
-    [/gastrocnemius/, 'Gastrocnémien'], [/soleus/, 'Soléaire'], [/plantaris/, 'Plantaire'], [/tibialis anterior/, 'Tibial antérieur'], [/tibialis posterior/, 'Tibial postérieur'],
-    [/fibularis longus|peroneus longus/, 'Long fibulaire'], [/fibularis brevis|peroneus brevis/, 'Court fibulaire'], [/fibularis tertius|peroneus tertius/, 'Troisième fibulaire'],
-    [/psoas major/, 'Grand psoas'], [/iliacus/, 'Iliaque'], [/sternocleidomastoid/, 'Sterno-cléido-mastoïdien'],
-    [/masseter/, 'Masséter'], [/temporalis/, 'Temporal']
-  ];
-  const match = labels.find(([pattern]) => pattern.test(name));
-  if (match) return match[1];
-  return clean.replace(/\b\w/g, (letter) => letter.toLocaleUpperCase('fr-FR'));
-}
-function anatomyMuscleIdentity(meta, node) {
-  // In Écorché, userData.name is the authoritative per-mesh anatomical name.
-  // Do not prefer `group`: it can describe a shared parent/assembly and may
-  // make a neighbouring trapezius/latissimus mesh inherit the wrong identity.
-  const rawName = String(meta.name || node.name || meta.group || 'Muscle');
-  const cleanName = cleanAnatomyName(rawName);
-  const normalized = cleanName.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9 ]/g, '').replace(/\s+/g, ' ').trim();
-  const rawSide = String(meta.side || (String(meta.name || node.name || '').match(/^(left|right|midline)\s+/i) || [])[1] || '').toLowerCase();
-  return {
-    key: normalized || `muscle-${node.id}`,
-    label: anatomyStructureLabel(cleanName),
-    rawName: cleanName,
-    side: rawSide
-  };
-}
-function selectableAnatomyGroup(trackingGroup) {
-  return trackingGroup ? (MUSCLE_VIEW_GROUP_BY_SOURCE.get(trackingGroup) || null) : null;
+  if (value < 2) return { key: 'light', label: 'Léger', color: '#876c30' };
+  if (value < 5) return { key: 'moderate', label: 'Modéré', color: '#ffdb30' };
+  return { key: 'high', label: 'Élevé', color: '#ff604b' };
 }
 function muscleViewerValue(groupKey) {
   const group = MUSCLE_VIEW_GROUP_BY_KEY.get(groupKey);
-  if (!group) return 0;
+  if (!group) return groupKey === 'Fessiers' ? currentWeekMuscleStats.Fessiers || 0 : 0;
   return group.sources.reduce((total, source) => total + (currentWeekMuscleStats[source] || 0), 0);
 }
 function muscleViewerGroupStatus(groupKey) {
@@ -741,10 +681,10 @@ function updateMuscleDetail(muscle, entityKey = null) {
   const value = group ? muscleViewerValue(group.key) : 0;
   const status = group ? muscleViewerGroupStatus(group.key) : muscleStatus(0);
   if (!entity) {
-    host.innerHTML = `<div class="muscle-detail-empty"><div class="eyebrow">SÉLECTION ANATOMIQUE</div><h2>Choisis un groupe musculaire</h2><p>Un seul choix par groupe : toutes ses parties anatomiques et les deux côtés sont réunis. Les autres muscles restent rouges et non cliquables.</p></div>`;
+    host.innerHTML = `<div class="muscle-detail-empty"><div class="eyebrow">SÉLECTION ANATOMIQUE</div><h2>Choisis un groupe musculaire</h2><p>Touche une zone du modèle ou choisis un groupe dans la liste. Les côtés gauche et droit sont réunis.</p></div>`;
   } else {
     const sourceText = group.sources.join(' + ');
-    host.innerHTML = `<div class="muscle-detail-head"><div><div class="eyebrow">GROUPE SÉLECTIONNÉ</div><h2>${esc(group.label)}</h2><p class="muscle-structure-name">Un seul groupe · côté gauche + côté droit · toutes les portions réunies</p></div><span class="muscle-status-pill" style="--muscle-status:${status.color}"><i></i>${status.label}</span></div><div class="muscle-detail-stats"><div><strong>${Number.isInteger(value) ? value : value.toFixed(1)}</strong><span>Séries équivalentes cette semaine</span></div><div><strong>${value > 0 ? 'Oui' : 'Non'}</strong><span>Sollicité depuis lundi</span></div></div><p class="muted muscle-detail-note">Une sélection colore toutes les parties du groupe en même temps. ${esc(sourceText)} sont suivis ensemble comme un seul groupe.</p>`;
+    host.innerHTML = `<div class="muscle-detail-head"><div><div class="eyebrow">GROUPE SÉLECTIONNÉ</div><h2>${esc(group.label)}</h2><p class="muscle-structure-name">Côtés gauche et droit réunis</p></div><span class="muscle-status-pill" style="--muscle-status:${status.key==='rest'?'#aaa8af':status.key==='light'?'#c6a85b':status.color}"><i></i>${status.label}</span></div><div class="muscle-detail-stats"><div><strong>${Number.isInteger(value) ? value : value.toFixed(1)}</strong><span>Séries équivalentes cette semaine</span></div><div><strong>${value > 0 ? 'Oui' : 'Non'}</strong><span>Sollicité depuis lundi</span></div></div><p class="muted muscle-detail-note">Séries comptées pour ce groupe · ${esc(sourceText)}. Une série secondaire compte pour une demi-série.</p>`;
   }
   document.querySelectorAll('[data-muscle-group]').forEach((button) => {
     const active = Boolean(group && button.dataset.muscleGroup === group.key);
@@ -757,61 +697,23 @@ function updateMuscleDetail(muscle, entityKey = null) {
 function renderMuscles() {
   currentWeekMuscleStats = effectiveMuscleStats(getWeekSessions());
   muscleViewerStatus = Object.fromEntries(MUSCLE_VIEW_GROUPS.map((group) => [group.key, muscleViewerGroupStatus(group.key)]));
+  muscleViewerStatus.Fessiers = muscleViewerGroupStatus('Fessiers');
   const worked = MUSCLE_VIEW_GROUPS.filter((group) => muscleViewerValue(group.key) > 0).length;
   return `<h1>Carte musculaire</h1><p class="page-subtitle">Séances validées cette semaine.</p>
     <div class="stats-grid muscle-summary-grid"><div class="stat-card"><div class="stat-label">Groupes sollicités</div><div class="stat-value">${worked}</div><div class="stat-foot">Cette semaine</div></div><div class="stat-card"><div class="stat-label">Groupes cliquables</div><div class="stat-value">${MUSCLE_VIEW_GROUPS.length}</div><div class="stat-foot">Sur le modèle 3D</div></div></div>
-    <div class="muscle-legend"><span><i class="legend-dot rest"></i>Pas travaillé</span><span><i class="legend-dot moderate"></i>Sollicité</span><span><i class="legend-dot high"></i>Bien travaillé</span></div>
-    <section class="muscle-model-card">
-      <div class="muscle-model-head"><div><strong>${db.anatomyPreference?.model==='female'?'Carte féminine 3D · V36':'Modèle anatomique 3D'}</strong><small>Rotation libre à 360°</small></div><button class="muscle-reset" id="muscleReset" type="button" aria-label="Réinitialiser la rotation">↺ <span>Recentrer</span></button></div>
-      <div id="muscleViewer" class="muscle-viewer" aria-label="Modèle 3D anatomique : seuls onze groupes musculaires sont sélectionnables"><div class="muscle-viewer-loading">Chargement du modèle anatomique…</div></div>
-      <div class="muscle-viewer-foot"><span id="muscleOrientation">VUE AVANT</span><span>Glisse pour tourner · touche un groupe autorisé</span></div>
+    <div class="muscle-legend"><span><i class="legend-dot rest"></i>Repos</span><span><i class="legend-dot light"></i>Léger</span><span><i class="legend-dot moderate"></i>Modéré</span><span><i class="legend-dot high"></i>Élevé</span></div>
+    <section class="muscle-model-card ink-card" data-double="${pairedView}">
+      <div class="muscle-model-head"><div><strong>${db.anatomyPreference?.model==='female'?'Femme':'Homme'} · 3D</strong><small>IRONLOG · V37</small></div>
+        <div class="ink-controls"><button type="button" class="muscle-reset" id="musclePair" aria-pressed="${pairedView}">Face + dos</button><button class="muscle-reset" id="muscleReset" type="button" aria-label="Recentrer la vue" title="Recentrer">↺</button></div>
+      </div>
+      <div id="muscleViewer" class="muscle-viewer" aria-label="Carte musculaire interactive à 360 degrés"><div class="muscle-viewer-loading">Chargement du modèle…</div></div>
+      <div class="muscle-viewer-foot"><span id="muscleOrientation"></span><span>Glisse pour tourner · Touche un muscle</span></div>
     </section>
-    <div class="muscle-group-picker-wrap"><div class="muscle-group-picker-title">UNE SÉLECTION PAR GROUPE</div><div class="muscle-group-picker" role="group" aria-label="Sélectionner un groupe musculaire">${MUSCLE_VIEW_GROUPS.map((group) => `<button type="button" data-muscle-group="${esc(group.key)}" aria-pressed="false">${esc(group.label)}</button>`).join('')}</div></div>
+    <div class="muscle-group-picker-wrap"><div class="muscle-group-picker-title">GROUPES MUSCULAIRES</div><div class="muscle-group-picker" role="group" aria-label="Sélectionner un groupe musculaire">${MUSCLE_VIEW_GROUPS.map((group) => `<button type="button" data-muscle-group="${esc(group.key)}" aria-pressed="false">${esc(group.label)}</button>`).join('')}</div></div>
     <section id="muscleDetail" class="muscle-detail-card" aria-live="polite"></section>
-    <p class="chart-note">Les zones rouges fixes ne sont pas sélectionnables. Les couleurs des 11 groupes suivent les séances validées de la semaine.</p>`;
+    <p class="chart-note">Volume hebdomadaire en séries équivalentes. Gris au repos, ocre sous 2, jaune de 2 à moins de 5, corail dès 5. Les fessiers sont colorés sans fiche distincte.</p>`;
 }
 
-function anatomyGroupFromName(rawName) {
-  const name = String(rawName || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, ' ')
-    .replace(/[_-]+/g, ' ').replace(/\s+/g, ' ').trim();
-  const has = (pattern) => pattern.test(name);
-
-  // Main/pied are deliberately checked before the forearm and adductor rules.
-  // This prevents hand and foot adductors/intrinsic muscles being mistaken for thigh muscles.
-  if (has(/adductor hallucis|abductor hallucis|flexor hallucis brevis|extensor hallucis brevis|quadratus plantae|lumbrical(?:s)? of (?:the )?foot|plantar interossei|dorsal interossei of (?:the )?foot|flexor digitorum brevis|abductor digiti minimi of (?:the )?foot|foot intrinsic|plantar muscles/)) return 'Pieds';
-  if (has(/adductor pollicis|opponens pollicis|abductor pollicis brevis|flexor pollicis brevis|palmar interossei|dorsal interossei of (?:the )?hand|lumbrical(?:s)? of (?:the )?hand|thenar|hypothenar|palmaris brevis|hand intrinsic|abductor digiti minimi of (?:the )?hand/)) return 'Mains';
-
-  // Thigh adductors only: do not use the broad word "adductor" by itself.
-  if (has(/adductor (?:magnus|longus|brevis|minimus)|pectineus|gracilis/)) return 'Adducteurs';
-
-  if (has(/gastrocnemius|soleus|plantaris|triceps surae|tibialis posterior|flexor digitorum longus|flexor hallucis longus/)) return 'Mollets';
-  if (has(/tibialis anterior|extensor digitorum longus|extensor hallucis longus/)) return 'Tibial antérieur';
-  if (has(/fibularis|peroneus/)) return 'Fibulaires';
-
-  if (has(/biceps femoris|semitendinosus|semimembranosus|hamstring/)) return 'Ischio-jambiers';
-  if (has(/quadriceps|vastus|rectus femoris/)) return 'Quadriceps';
-  if (has(/gluteus|gluteal/)) return 'Fessiers';
-
-  if (has(/latissimus dorsi/)) return 'Grands dorsaux';
-  if (has(/trapezius/)) return 'Trapèzes';
-  if (has(/rhomboid/)) return 'Rhomboïdes';
-  if (has(/teres major/)) return 'Grand rond';
-  if (has(/serratus anterior/)) return 'Dentelé antérieur';
-  if (has(/erector spinae|iliocostalis|longissimus|spinalis|serratus posterior/)) return 'Érecteurs du rachis';
-  if (has(/quadratus lumborum|multifidus|rotatores|interspinales|psoas|iliopsoas/)) return 'Lombaires';
-
-  if (has(/rectus abdominis|transversus abdominis|pyramidalis/)) return 'Abdominaux';
-  if (has(/external oblique|internal oblique|obliquus/)) return 'Obliques';
-  if (has(/pectoralis/)) return 'Pectoraux';
-  if (has(/deltoid/)) return 'Deltoïdes';
-  if (has(/supraspinatus|infraspinatus|teres minor|subscapularis|rotator cuff/)) return 'Coiffe des rotateurs';
-  if (has(/triceps brachii|anconeus/)) return 'Triceps';
-  if (has(/biceps brachii|brachialis|coracobrachialis/)) return 'Biceps';
-
-  // Forearm muscles only. Intrinsic hand muscles are handled above and are not included here.
-  if (has(/brachioradialis|pronator|supinator|flexor carpi|extensor carpi|palmaris longus|flexor digitorum (?:superficialis|profundus)|extensor digitorum(?! brevis)|extensor indicis|extensor digiti minimi|flexor pollicis longus|abductor pollicis longus|extensor pollicis/)) return 'Avant-bras';
-  return null;
-}
 async function initMuscleViewer() {
   const mount = document.getElementById('muscleViewer');
   if (!mount) return;
@@ -839,59 +741,9 @@ function mountMuscleViewer(THREE,GLTFLoader,MeshoptDecoder) {
   const muscleMeshes = [];
   const anatomyMeshes = [];
   const ownedMaterials = [];
-  const suitTextures = new Set();
-
-  function makeOpaqueMaterial(material) {
-    const makeOne = (source) => {
-      if (!source) return source;
-      const copy = source.clone();
-      copy.transparent = false;
-      copy.opacity = 1;
-      copy.alphaTest = 0;
-      copy.depthWrite = true;
-      copy.depthTest = true;
-      copy.blending = THREE.NormalBlending;
-      copy.side = THREE.FrontSide;
-      copy.needsUpdate = true;
-      ownedMaterials.push(copy);
-      return copy;
-    };
-    return Array.isArray(material) ? material.map(makeOne) : makeOne(material);
-  }
-
-  // Support meshes (bones, cartilage, teeth and eyes) use the SAME red material
-  // as the non-selectable muscles. Vertex luminance is kept only as a subtle
-  // grayscale relief, so no white/ivory support parts remain visible.
-  function applyNonSelectableRedTissue(node) {
-    const RED = NON_SELECTABLE_MUSCLE_COLOR;
-    const geometry = node.geometry?.clone?.();
-    if (geometry) node.geometry = geometry;
-    // Ignore baked vertex colours on support structures: every support mesh
-    // receives one identical deep-red base colour. Surface relief still comes
-    // from the mesh normals and scene lighting.
-    const colorAttribute = geometry?.getAttribute('color');
-    if (colorAttribute && colorAttribute.itemSize >= 3) {
-      for (let i = 0; i < colorAttribute.count; i += 1) colorAttribute.setXYZ(i, 1, 1, 1);
-      colorAttribute.needsUpdate = true;
-    }
-    const material = new THREE.MeshStandardMaterial({
-      color: RED,
-      vertexColors: false,
-      roughness: 0.86,
-      metalness: 0.0,
-      emissive: new THREE.Color('#000000'),
-      emissiveIntensity: 0,
-      transparent: false,
-      opacity: 1,
-      alphaTest: 0,
-      depthWrite: true,
-      depthTest: true,
-      side: THREE.FrontSide
-    });
-    material.needsUpdate = true;
-    node.material = material;
-    ownedMaterials.push(material);
-  }
+  const pairButton = document.getElementById('musclePair');
+  const shell = inkShell(THREE);
+  ownedMaterials.push(shell);
   let dragging = false;
   let moved = false;
   let startX = 0, startY = 0, lastX = 0, lastY = 0;
@@ -925,19 +777,8 @@ function mountMuscleViewer(THREE,GLTFLoader,MeshoptDecoder) {
 
   const loading = document.createElement('div');
   loading.className = 'muscle-viewer-loading viewer-overlay';
-  loading.textContent = 'Chargement du corps anatomique détaillé…';
+  loading.textContent = 'Chargement du modèle…';
   mount.appendChild(loading);
-
-  scene.add(new THREE.HemisphereLight(0xfff0e9, 0x29232a, 1.75));
-  const keyLight = new THREE.DirectionalLight(0xffffff, 3.1);
-  keyLight.position.set(3.8, 5.2, 7);
-  scene.add(keyLight);
-  const rimLight = new THREE.DirectionalLight(0xffc7ba, 1.55);
-  rimLight.position.set(-4.5, 1.4, -4.5);
-  scene.add(rimLight);
-  const fillLight = new THREE.DirectionalLight(0xffffff, 0.9);
-  fillLight.position.set(-4, -2.5, 5);
-  scene.add(fillLight);
 
   body = new THREE.Group();
   scene.add(body);
@@ -947,33 +788,17 @@ function mountMuscleViewer(THREE,GLTFLoader,MeshoptDecoder) {
     if (!label || !body) return;
     const angle = ((body.rotation.y % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2);
     const facing = Math.cos(angle);
-    label.textContent = facing > 0.72 ? 'VUE AVANT' : facing < -0.72 ? 'VUE ARRIÈRE' : 'VUE DE PROFIL';
+    label.textContent = pairedView ? (facing > .72 ? 'FACE · DOS' : facing < -.72 ? 'DOS · FACE' : 'PROFILS') :
+      (facing > .72 ? 'FACE' : facing < -.72 ? 'DOS' : 'PROFIL');
   }
 
   function refreshColors() {
     requestDraw();
     muscleMeshes.forEach((mesh) => {
-      const selectable = Boolean(mesh.userData.ironlogSelectable);
-      const trackedMuscle = selectable ? mesh.userData.ironlogMuscle : null;
-      const statusColor = selectable
-        ? (muscleViewerStatus[trackedMuscle]?.color || muscleStatus(0).color)
-        : NON_SELECTABLE_MUSCLE_COLOR;
-      const selected = selectable && Boolean(selectedAnatomicalStructure) && mesh.userData.ironlogMuscleKey === selectedAnatomicalStructure;
-      // A selected resting group is only slightly brighter than the resting green.
-      // All meshes in the same logical group receive the same highlight together.
-      const displayColor = selected && muscleViewerStatus[trackedMuscle]?.key === 'rest'
-        ? SELECTED_RESTING_MUSCLE_COLOR
-        : statusColor;
-      const color = new THREE.Color(displayColor);
-      if (mesh.material) {
-        mesh.material.color.copy(color);
-        mesh.material.emissive.set('#000000');
-        mesh.material.emissiveIntensity = 0;
-        if (selected && muscleViewerStatus[trackedMuscle]?.key === 'rest') {
-          mesh.material.emissive.set(SELECTED_RESTING_MUSCLE_COLOR);
-          mesh.material.emissiveIntensity = 0.035;
-        }
-      }
+      const group = mesh.userData.ironlogMuscle;
+      const active = mesh.userData.ironlogSelectable && mesh.userData.ironlogMuscleKey === selectedAnatomicalStructure;
+      mesh.material.uniforms.tone.value.set(muscleViewerStatus[group]?.color || RESTING_MUSCLE_COLOR);
+      mesh.material.uniforms.focus.value = active ? 1 : 0;
     });
   }
   muscleViewerRefresh = refreshColors;
@@ -982,16 +807,21 @@ function mountMuscleViewer(THREE,GLTFLoader,MeshoptDecoder) {
     if (!modelReady) return;
     const rect = renderer.domElement.getBoundingClientRect();
     if (!rect.width || !rect.height) return;
-    pointer.x = ((event.clientX - rect.left) / rect.width) * 2 - 1;
-    pointer.y = -((event.clientY - rect.top) / rect.height) * 2 + 1;
-    raycaster.setFromCamera(pointer, camera);
-    // Only visible surfaces participate: hidden layers cannot steal the tap from the muscle in front.
-    const visibleMeshes = anatomyMeshes.filter((mesh) => mesh.visible);
-    const hit = raycaster.intersectObjects(visibleMeshes, false)[0];
+    const fraction = (event.clientX - rect.left) / rect.width;
+    const second = pairedView && fraction >= .5;
+    pointer.x = (pairedView ? 2 * fraction - Number(second) : fraction) * 2 - 1;
+    pointer.y = 1 - 2 * (event.clientY - rect.top) / rect.height;
+    const yaw = body.rotation.y;
+    if (second) body.rotation.y += Math.PI;
+    body.updateMatrixWorld(true);
+    camera.updateMatrixWorld(true);
+    raycaster.setFromCamera(pointer,camera);
+    const hit = raycaster.intersectObjects(anatomyMeshes, false)[0];
+    body.rotation.y = yaw;
+    body.updateMatrixWorld(true);
     if (hit?.object.userData.ironlogSelectable && hit.object.userData.ironlogMuscleKey) {
       updateMuscleDetail(hit.object.userData.ironlogMuscle || null, hit.object.userData.ironlogMuscleKey);
     } else if (hit) {
-      // A red, non-selectable muscle must never inherit a previous selectable group's state.
       updateMuscleDetail(null, null);
     }
   }
@@ -1011,7 +841,7 @@ function mountMuscleViewer(THREE,GLTFLoader,MeshoptDecoder) {
     const dx = event.clientX - lastX;
     const dy = event.clientY - lastY;
     if (Math.abs(event.clientX - startX) + Math.abs(event.clientY - startY) > 5) moved = true;
-    body.rotation.y += dx * 0.009;
+    body.rotation.y += dx * (pairedView ? .014 : .009);
     body.rotation.x = Math.max(-0.2, Math.min(0.2, body.rotation.x + dy * 0.003));
     velocityY = dx * 0.0008;
     velocityX = dy * 0.00022;
@@ -1057,12 +887,21 @@ function mountMuscleViewer(THREE,GLTFLoader,MeshoptDecoder) {
     requestDraw();
   };
   reset?.addEventListener('click', onReset);
+  function togglePair(){
+    pairedView = !pairedView;
+    mount.closest('.ink-card').dataset.double = String(pairedView);
+    pairButton.setAttribute('aria-pressed',String(pairedView));
+    onReset();
+    resize();
+  }
+  pairButton.addEventListener('click',togglePair);
 
   function resize() {
     if (!renderer) return;
     const width = Math.max(1, mount.clientWidth);
     const height = Math.max(1, mount.clientHeight);
-    camera.aspect = width / height;
+    camera.aspect = width / (pairedView ? 2 : 1) / height;
+    camera.fov = 2 * Math.atan(Math.tan(33 * Math.PI / 360) * Math.max(1,.486/camera.aspect)) * 180/Math.PI;
     camera.updateProjectionMatrix();
     renderer.setSize(width, height, false);
     requestDraw();
@@ -1088,7 +927,20 @@ function mountMuscleViewer(THREE,GLTFLoader,MeshoptDecoder) {
       if (Math.abs(velocityX) < 0.00001) velocityX = 0;
     }
     updateOrientation();
-    renderer.render(scene, camera);
+    const width=mount.clientWidth, height=mount.clientHeight;
+    const yaw=body.rotation.y;
+    const panels=pairedView ? 2 : 1;
+    renderer.autoClear=false;
+    renderer.clear();
+    for(let i=0;i<panels;i++){
+      renderer.setViewport(i*width/panels, 0, width/panels, height);
+      renderer.setScissor(i*width/panels, 0, width/panels, height);
+      renderer.setScissorTest(true);
+      body.rotation.y = yaw + i*Math.PI;
+      renderer.render(scene,camera);
+    }
+    renderer.setScissorTest(false);
+    body.rotation.y = yaw;
     if (!dragging && (velocityX || velocityY)) requestDraw();
   }
 
@@ -1098,7 +950,6 @@ function mountMuscleViewer(THREE,GLTFLoader,MeshoptDecoder) {
     if (disposed) {
       gltf.scene.traverse((node) => {
         node.geometry?.dispose?.();
-        if (useFemale) node.material?.map?.dispose();
         if (Array.isArray(node.material)) node.material.forEach((mat) => mat.dispose?.());
         else node.material?.dispose?.();
       });
@@ -1110,109 +961,36 @@ function mountMuscleViewer(THREE,GLTFLoader,MeshoptDecoder) {
     const bounds = new THREE.Box3().setFromObject(anatomicalScene);
     const size = bounds.getSize(new THREE.Vector3());
     const center = bounds.getCenter(new THREE.Vector3());
-    const fitScale = (useFemale ? 3.64 : 4.05) / Math.max(size.y, 0.001);
+    const fitScale = 3.63 / Math.max(size.y, 0.001);
     const holder = new THREE.Group();
     holder.add(anatomicalScene);
     holder.scale.setScalar(fitScale);
     holder.position.set(-center.x * fitScale, -center.y * fitScale, -center.z * fitScale);
     body.add(holder);
 
+    // Packed glTF nodes can carry their metadata on a parent.
+    const sources = new Set();
     function visit(node, inherited = {}) {
-      const meta = { ...inherited, ...(node.userData || {}) };
-      if (node.isMesh) {
-        const layer = String(meta.layer || '').toLowerCase();
-        if (layer === 'skeleton' || meta.tissue) {
-          // Previously these structures were hidden entirely. That left real
-          // anatomical openings (sternum/ribs, vertebrae, skull, teeth and eyes)
-          // showing the far side of the model. Keep them visible and opaque as
-          // the backing anatomy beneath both muscle layers.
-          node.visible = true;
-          node.userData.ironlogLayer = 'skeleton';
-          node.userData.ironlogSelectable = false;
-          node.userData.ironlogMuscle = null;
-          node.userData.ironlogMuscleKey = null;
-          applyNonSelectableRedTissue(node);
-          anatomyMeshes.push(node);
-        } else if (layer.includes('muscle')) {
-          const ownMeta = node.userData || {};
-          const identity = anatomyMuscleIdentity(ownMeta, node);
-          // Classify each mesh using its own authoritative name first. The
-          // previous code concatenated inherited parent metadata, node name and
-          // group into one string. If a parent carried a trapezius label, a
-          // latissimus mesh beneath it could be incorrectly classified as
-          // trapezius (and vice versa), producing a colour spill at the border.
-          // The explicit per-mesh `group` is only a fallback for split pieces
-          // whose own anatomical name is not directly classifiable.
-          const sourceCandidates = [ownMeta.name, ownMeta.group, node.name];
-          let sourceMuscle = null;
-          for (const candidate of sourceCandidates) {
-            sourceMuscle = anatomyGroupFromName(candidate);
-            if (sourceMuscle) break;
-          }
-          const selectableGroup = meta.ironlogSuit ? meta.ironlogExplicitGroup : selectableAnatomyGroup(sourceMuscle);
-          const selectionKey = selectableGroup ? `ironlog-group:${selectableGroup}` : null;
-          // Keep superficial and deep muscle meshes visible together at all times.
-          node.visible = true;
-          node.userData.ironlogMuscle = selectableGroup;
-          // Every mesh belonging to a group gets the same canonical key. This
-          // deliberately merges left/right sides and individual heads/portions.
-          node.userData.ironlogMuscleKey = selectionKey;
-          node.userData.ironlogGroupId = selectableGroup || null;
-          node.userData.ironlogMuscleLabel = selectableGroup ? MUSCLE_VIEW_GROUP_BY_KEY.get(selectableGroup).label : identity.label;
-          node.userData.ironlogSelectable = Boolean(selectableGroup);
-          node.userData.ironlogSourceMuscle = sourceMuscle;
-          node.userData.ironlogLayer = layer;
-          anatomyMeshes.push(node);
-
-          if (selectableGroup) {
-            let entity = anatomyMuscleEntities.get(selectionKey);
-            if (!entity) {
-              entity = { key: selectionKey, label: MUSCLE_VIEW_GROUP_BY_KEY.get(selectableGroup).label, rawName: selectableGroup, trackingGroup: selectableGroup, meshes: [], sides: new Set(), layers: new Set() };
-              anatomyMuscleEntities.set(selectionKey, entity);
-            }
-            entity.meshes.push(node);
-            entity.layers.add(layer);
-            if (identity.side) entity.sides.add(identity.side);
-          }
-
-          const colorAttribute = node.geometry?.getAttribute('color');
-          // Only the suit carries an embedded, monochrome fibre map.
-          // Preserve its UV transforms on every panel, including mirrored sides.
-          const fibre = meta.ironlogSuit && selectableGroup ? node.material?.map : null;
-          if (fibre) suitTextures.add(fibre);
-          if (!meta.ironlogSuit && colorAttribute && !node.geometry.userData.ironlogStatusMap) {
-            for (let i = 0; i < colorAttribute.count; i += 1) colorAttribute.setXYZ(i, 1, 1, 1);
-            colorAttribute.needsUpdate = true;
-            node.geometry.userData.ironlogStatusMap = true;
-          }
-
-          const initialColor = selectableGroup
-            ? (muscleViewerStatus[selectableGroup]?.color || muscleStatus(0).color)
-            : NON_SELECTABLE_MUSCLE_COLOR;
-          node.material = new THREE.MeshStandardMaterial({
-            color: initialColor,
-            roughness: 0.86,
-            metalness: 0.0,
-            vertexColors: Boolean(meta.ironlogSuit),
-            ...(fibre ? {map: fibre, bumpMap: fibre, bumpScale: 0.00125} : {}),
-            emissive: new THREE.Color('#000000'),
-            emissiveIntensity: 0,
-            transparent: false,
-            opacity: 1,
-            alphaTest: 0,
-            depthWrite: true,
-            depthTest: true,
-            side: THREE.FrontSide
-          });
-          ownedMaterials.push(node.material);
-          muscleMeshes.push(node);
-        } else {
-          node.visible = false;
-        }
+      const meta = { ...inherited, ...node.userData };
+      if (!node.isMesh) {
+        node.children.forEach(child => visit(child, meta));
+        return;
       }
-      node.children?.forEach((child) => visit(child, meta));
+      sources.add(node.material);
+      const group = meta.ironlogExplicitGroup || null;
+      const key = group && MUSCLE_VIEW_GROUP_BY_KEY.has(group) ? 'ironlog-group:' + group : null;
+      node.userData.ironlogMuscle = group;
+      node.userData.ironlogMuscleKey = key;
+      node.userData.ironlogSelectable = Boolean(key);
+      if (key) anatomyMuscleEntities.set(key,{trackingGroup:group,meshes:[node]});
+      node.material = inkPanel(THREE);
+      ownedMaterials.push(node.material);
+      node.add(new THREE.Mesh(node.geometry, shell));
+      anatomyMeshes.push(node);
+      muscleMeshes.push(node);
     }
     visit(anatomicalScene);
+    sources.forEach(material=>material?.dispose());
     modelReady = true;
     loading.remove();
     refreshColors();
@@ -1229,7 +1007,7 @@ function mountMuscleViewer(THREE,GLTFLoader,MeshoptDecoder) {
     loading.textContent = 'Le modèle anatomique ne peut pas être chargé. Vérifie ta connexion internet puis actualise la page.';
   };
   const useFemale = db.anatomyPreference?.model === 'female';
-  loader.load(useFemale ? './atlas36.glb' : ANATOMY_MODEL_URL, gltf => {
+  loader.load(useFemale ? './iron-F-v37.glb' : './iron-M-v37.glb', gltf => {
     acceptModel(gltf);
   }, onProgress, onError);
 
@@ -1247,7 +1025,7 @@ function mountMuscleViewer(THREE,GLTFLoader,MeshoptDecoder) {
     groupButtons.forEach((button) => button.removeEventListener('click', onGroupClick));
     reset?.removeEventListener('click', onReset);
     for (const mesh of anatomyMeshes) mesh.geometry?.dispose();
-    suitTextures.forEach((texture) => texture.dispose());
+    pairButton.removeEventListener('click',togglePair);
     ownedMaterials.forEach((material) => material?.dispose?.());
     renderer?.dispose();
   };
