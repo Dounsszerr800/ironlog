@@ -24,3 +24,5 @@ La couleur de chaque groupe suit le volume de la semaine validé depuis lundi. U
 Les silhouettes sont des schémas sportifs stylisés. Les couleurs ne constituent ni un objectif de volume ni une mesure de la récupération.
 
 V40 : ajout des fessiers au radar et à la sélection, six exercices supplémentaires. Géométrie 3D inchangée.
+
+V43 : 32 nouveaux exercices, variantes de dips. Les séances anciennes conservent leurs données musculaires enregistrées.
