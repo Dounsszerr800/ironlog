@@ -1,5 +1,6 @@
+import { femaleModel } from './female-model.js?v=31';
 import { initIronSelects } from './select-ui.js?v=28';
-import { createCloudSync } from './cloud.js?v=27';
+import { createCloudSync } from './cloud.js?v=31';
 import { createSpotifyPanel } from './spotify.js?v=24';
 
 const STORAGE_KEY = 'ironlog-data-v1';
@@ -762,7 +763,7 @@ function renderMuscles() {
     <div class="stats-grid muscle-summary-grid"><div class="stat-card"><div class="stat-label">Groupes sollicités</div><div class="stat-value">${worked}</div><div class="stat-foot">Cette semaine</div></div><div class="stat-card"><div class="stat-label">Groupes cliquables</div><div class="stat-value">${MUSCLE_VIEW_GROUPS.length}</div><div class="stat-foot">Sur le modèle 3D</div></div></div>
     <div class="muscle-legend"><span><i class="legend-dot rest"></i>Pas travaillé</span><span><i class="legend-dot moderate"></i>Sollicité</span><span><i class="legend-dot high"></i>Bien travaillé</span></div>
     <section class="muscle-model-card">
-      <div class="muscle-model-head"><div><strong>Modèle anatomique 3D</strong><small>Rotation libre à 360°</small></div><button class="muscle-reset" id="muscleReset" type="button" aria-label="Réinitialiser la rotation">↺ <span>Recentrer</span></button></div>
+      <div class="muscle-model-head"><div><strong>${db.anatomyPreference?.model==='female'?'Silhouette féminine 3D (schématique)':'Modèle anatomique 3D'}</strong><small>Rotation libre à 360°</small></div><button class="muscle-reset" id="muscleReset" type="button" aria-label="Réinitialiser la rotation">↺ <span>Recentrer</span></button></div>
       <div id="muscleViewer" class="muscle-viewer" aria-label="Modèle 3D anatomique : seuls onze groupes musculaires sont sélectionnables"><div class="muscle-viewer-loading">Chargement du modèle anatomique…</div></div>
       <div class="muscle-viewer-foot"><span id="muscleOrientation">VUE AVANT</span><span>Glisse pour tourner · touche un groupe autorisé</span></div>
     </section>
@@ -1085,7 +1086,7 @@ function mountMuscleViewer(THREE,GLTFLoader,MeshoptDecoder) {
 
   const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
   anatomyMuscleEntities.clear();
-  loader.load(ANATOMY_MODEL_URL, (gltf) => {
+  const acceptModel = (gltf) => {
     if (disposed) {
       gltf.scene.traverse((node) => {
         node.geometry?.dispose?.();
@@ -1139,7 +1140,7 @@ function mountMuscleViewer(THREE,GLTFLoader,MeshoptDecoder) {
             sourceMuscle = anatomyGroupFromName(candidate);
             if (sourceMuscle) break;
           }
-          const selectableGroup = selectableAnatomyGroup(sourceMuscle);
+          const selectableGroup = ownMeta.ironlogExplicitGroup || selectableAnatomyGroup(sourceMuscle);
           const selectionKey = selectableGroup ? `ironlog-group:${selectableGroup}` : null;
           // Keep superficial and deep muscle meshes visible together at all times.
           node.visible = true;
@@ -1204,15 +1205,19 @@ function mountMuscleViewer(THREE,GLTFLoader,MeshoptDecoder) {
     loading.remove();
     refreshColors();
     updateMuscleDetail(null, null);
-  }, (progress) => {
+  };
+  const onProgress = (progress) => {
     if (disposed || !progress.total) return;
     const percent = Math.min(99, Math.round(progress.loaded / progress.total * 100));
     loading.textContent = `Chargement du corps anatomique… ${percent}%`;
-  }, (error) => {
+  };
+  const onError = (error) => {
     if (disposed) return;
     console.error('Erreur de chargement du modèle anatomique :', error);
     loading.textContent = 'Le modèle anatomique ne peut pas être chargé. Vérifie ta connexion internet puis actualise la page.';
-  });
+  };
+  if (db.anatomyPreference?.model === 'female') acceptModel({scene:femaleModel(THREE)});
+  else loader.load(ANATOMY_MODEL_URL, acceptModel, onProgress, onError);
 
   muscleViewerCleanup = () => {
     disposed = true;
@@ -1427,8 +1432,15 @@ function refreshCloudStatus(state) {
   const last = document.getElementById('cloudLast');
   if (last) last.textContent = state.last ? 'Dernière synchronisation : '+new Date(state.last).toLocaleString('fr-FR') : 'Aucune synchronisation effectuée.';
 }
+function anatomyChoices() {
+  const selected=db.anatomyPreference?.model;
+  return `<section class="card" style="margin-bottom:12px"><h3>Modèle anatomique</h3><p class="muted">Choisis la silhouette affichée dans Muscles.</p><div class="field-row">${[['male','Homme'],['female','Femme']].map(([value,label])=>`<button type="button" class="btn ${selected===value?'btn-primary':'btn-secondary'}" data-action="anatomy-choice" data-id="${value}" aria-pressed="${selected===value}">${label}</button>`).join('')}</div></section>`;
+}
+function promptAnatomy() {
+  if (!db.anatomyPreference?.model && !cloud.blocked && !modalRoot.innerHTML && currentView!=='builder') openModal('Choisis ton modèle',anatomyChoices());
+}
 function openSettings() {
-  const body = `${cloudPanel()}<p class="muted" style="font-size:10px;margin:13px 0 0">Synchronisation automatique à chaque modification enregistrée et chaque minute pendant l’utilisation. Hors connexion, les données restent sur l'appareil et sont synchronisées au retour du réseau.</p>`;
+  const body = `${anatomyChoices()}${cloudPanel()}<p class="muted" style="font-size:10px;margin:13px 0 0">Synchronisation automatique à chaque modification enregistrée et chaque minute pendant l’utilisation. Hors connexion, les données restent sur l'appareil et sont synchronisées au retour du réseau.</p>`;
   openModal('Paramètres', body);
 }
 async function handleCloudAuth(event) {
@@ -1535,6 +1547,12 @@ document.addEventListener('click', (event) => {
   else if (action === 'close-modal') { closeModal(); }
   else if (action === 'backdrop-close' && event.target === control) { closeModal(); }
   else if (action === 'settings') { openSettings(); }
+  else if (action === 'anatomy-choice' && ['male','female'].includes(id)) {
+    if(cloud.blocked){showToast('Compte différent : modification non enregistrée.');return;}
+    db.anatomyPreference={model:id,updatedAt:new Date().toISOString()};
+    saveDB(); if(currentView==='muscles') render();
+    if(document.getElementById('cloudPanel')) openSettings(); else closeModal();
+  }
   else if (action === 'builder-add') {
     readDraftFromDOM(); const picker = document.getElementById('exercisePicker');
     if (!picker?.value) { showToast('Choisis un exercice.'); return; }
@@ -1621,7 +1639,7 @@ const cloud = createCloudSync({
 });
 const spotify = createSpotifyPanel({getOwner:()=>cloud.user?.id||null,notify:showToast});
 refreshCloudStatus(cloud.state);
-cloud.init();
+cloud.init().then(async()=>{if(cloud.user&&!cloud.blocked) await cloud.sync(); promptAnatomy();});
 
 document.getElementById('settingsBtn').addEventListener('click', openSettings);
 document.addEventListener('visibilitychange', syncChronoUI);

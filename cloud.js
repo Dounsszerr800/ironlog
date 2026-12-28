@@ -71,6 +71,9 @@ export function mergeDB(base, local, remote) {
   const calendarEvents = mergeList('calendarEvents', calendarBase, local.calendarEvents ?? calendarBase, remote.calendarEvents ?? calendarBase, conflicts)
     .sort((a,b)=>String(a.date).localeCompare(String(b.date))||String(a.start||'').localeCompare(String(b.start||''))||a.id.localeCompare(b.id));
   const result = { sessions, customExercises, calendarEvents, createdAt };
+  const validPreference=p=>p&&['male','female'].includes(p.model);
+  const preferences=[base.anatomyPreference,remote.anatomyPreference,local.anatomyPreference].filter(validPreference).sort((a,b)=>String(b.updatedAt||'').localeCompare(String(a.updatedAt||'')));
+  if(preferences.length) result.anatomyPreference=preferences[0];
   if (conflicts.size) result.syncConflicts = [...conflicts.values()].sort((a,b) => a.id.localeCompare(b.id));
   return result;
 }
