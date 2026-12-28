@@ -1,6 +1,6 @@
-import { adaptFemaleModel } from './female-model.js?v=33';
+import { createFemaleModel } from './female-model.js?v=34';
 import { initIronSelects } from './select-ui.js?v=28';
-import { createCloudSync } from './cloud.js?v=33';
+import { createCloudSync } from './cloud.js?v=34';
 import { createSpotifyPanel } from './spotify.js?v=24';
 
 const STORAGE_KEY = 'ironlog-data-v1';
@@ -763,7 +763,7 @@ function renderMuscles() {
     <div class="stats-grid muscle-summary-grid"><div class="stat-card"><div class="stat-label">Groupes sollicités</div><div class="stat-value">${worked}</div><div class="stat-foot">Cette semaine</div></div><div class="stat-card"><div class="stat-label">Groupes cliquables</div><div class="stat-value">${MUSCLE_VIEW_GROUPS.length}</div><div class="stat-foot">Sur le modèle 3D</div></div></div>
     <div class="muscle-legend"><span><i class="legend-dot rest"></i>Pas travaillé</span><span><i class="legend-dot moderate"></i>Sollicité</span><span><i class="legend-dot high"></i>Bien travaillé</span></div>
     <section class="muscle-model-card">
-      <div class="muscle-model-head"><div><strong>${db.anatomyPreference?.model==='female'?'Modèle anatomique féminin 3D (adapté)':'Modèle anatomique 3D'}</strong><small>Rotation libre à 360°</small></div><button class="muscle-reset" id="muscleReset" type="button" aria-label="Réinitialiser la rotation">↺ <span>Recentrer</span></button></div>
+      <div class="muscle-model-head"><div><strong>${db.anatomyPreference?.model==='female'?'Carte féminine 3D · V34':'Modèle anatomique 3D'}</strong><small>Rotation libre à 360°</small></div><button class="muscle-reset" id="muscleReset" type="button" aria-label="Réinitialiser la rotation">↺ <span>Recentrer</span></button></div>
       <div id="muscleViewer" class="muscle-viewer" aria-label="Modèle 3D anatomique : seuls onze groupes musculaires sont sélectionnables"><div class="muscle-viewer-loading">Chargement du modèle anatomique…</div></div>
       <div class="muscle-viewer-foot"><span id="muscleOrientation">VUE AVANT</span><span>Glisse pour tourner · touche un groupe autorisé</span></div>
     </section>
@@ -1101,7 +1101,7 @@ function mountMuscleViewer(THREE,GLTFLoader,MeshoptDecoder) {
     const bounds = new THREE.Box3().setFromObject(anatomicalScene);
     const size = bounds.getSize(new THREE.Vector3());
     const center = bounds.getCenter(new THREE.Vector3());
-    const fitScale = 4.05 / Math.max(size.y, 0.001);
+    const fitScale = (useFemale ? 3.64 : 4.05) / Math.max(size.y, 0.001);
     const holder = new THREE.Group();
     holder.add(anatomicalScene);
     holder.scale.setScalar(fitScale);
@@ -1217,8 +1217,8 @@ function mountMuscleViewer(THREE,GLTFLoader,MeshoptDecoder) {
     loading.textContent = 'Le modèle anatomique ne peut pas être chargé. Vérifie ta connexion internet puis actualise la page.';
   };
   const useFemale = db.anatomyPreference?.model === 'female';
-  loader.load(ANATOMY_MODEL_URL, gltf => {
-    if (useFemale && !disposed) adaptFemaleModel(THREE, gltf.scene);
+  if (useFemale) acceptModel({scene:createFemaleModel(THREE)});
+  else loader.load(ANATOMY_MODEL_URL, gltf => {
     acceptModel(gltf);
   }, onProgress, onError);
 

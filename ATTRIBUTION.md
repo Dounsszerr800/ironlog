@@ -32,3 +32,6 @@ Le modèle féminin est une adaptation géométrique stylisée à l'exécution d
 
 ## IRONLOG V33
 Adaptation des normales originales à la déformation en précision flottante, sous la même licence CC BY-SA 4.0.
+
+## V34
+Silhouette féminine originale générée dans female-model.js avec combinaison intégrale et panneaux de suivi stylisés. Elle remplace la déformation V32. Le modèle masculin conserve ses attributions.
