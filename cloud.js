@@ -87,6 +87,15 @@ function loadSDK() {
   }).catch(error => { scriptPromise = null; throw error; });
   return scriptPromise;
 }
+// Password reset uses a separate, in-memory Auth client. It cannot bind an
+// IRONLOG cloud account or persist a recovery session into the training app.
+export async function createPasswordRecoveryClient() {
+  const sdk = await loadSDK();
+  return sdk.createClient(URL, KEY, {auth:{
+    persistSession:false, autoRefreshToken:false, detectSessionInUrl:false,
+    storageKey:'ironlog-password-recovery-v27', flowType:'implicit'
+  }});
+}
 function readMeta() {
   try {
     const data = JSON.parse(localStorage.getItem(META_KEY) || 'null');

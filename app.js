@@ -1,4 +1,4 @@
-import { createCloudSync } from './cloud.js?v=25';
+import { createCloudSync } from './cloud.js?v=27';
 import { createSpotifyPanel } from './spotify.js?v=24';
 
 const STORAGE_KEY = 'ironlog-data-v1';
@@ -1377,6 +1377,7 @@ function cloudPanel() {
       <label class="form-label" for="cloudEmail">Adresse e-mail</label><input class="field" id="cloudEmail" name="email" type="email" autocomplete="email" required placeholder="ton@email.fr">
       <label class="form-label" for="cloudPassword">Mot de passe</label><input class="field" id="cloudPassword" name="password" type="password" autocomplete="current-password" required placeholder="Ton mot de passe">
       <div class="cloud-auth-actions"><button class="btn btn-primary" type="submit" name="mode" value="login">Se connecter</button><button class="btn btn-secondary" type="submit" name="mode" value="signup">Créer un compte</button></div>
+      <a class="cloud-forgot-link" href="./reset-password.html">Mot de passe oublié ?</a>
       <p class="muted">Utilise le même compte IRONLOG sur tes deux appareils.</p><p id="cloudAuthMessage" role="status" hidden></p>
     </form>`}
     ${conflictCount ? `<p class="notice">${conflictCount} version(s) alternative(s) conservée(s) dans ta sauvegarde JSON (champ syncConflicts).</p>` : ''}

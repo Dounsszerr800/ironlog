@@ -1,3 +1,28 @@
+# IRONLOG V27 — Mot de passe oublié
+
+## Installation
+1. Avant mise à jour, exporte une sauvegarde JSON des séances si nécessaire.
+2. Décompresse la V27 puis publie tous ses fichiers à la racine du dépôt GitHub IRONLOG existant, notamment reset-password.html, bootstrap.js, recovery-flow.js et recovery-page.js.
+3. Dans Supabase → Authentication → URL Configuration (Configuration d'URL), conserve l'URL du site existante :
+   https://dounsszerr800.github.io/ironlog/
+   Dans Redirect URLs / URL de redirection, ajoute exactement :
+   https://dounsszerr800.github.io/ironlog/reset-password.html
+   Enregistre.
+4. Si nécessaire, vérifie le modèle d'e-mail « Reset password » dans Authentication → Emails. Le lien du modèle par défaut doit employer {{ .ConfirmationURL }} afin que Supabase vérifie le jeton et redirige l'utilisateur.
+5. Pour permettre l'envoi à tous les utilisateurs, configure un service d'e-mail SMTP personnalisé dans Supabase (Authentication → Email/SMTP, selon l'interface). Le service SMTP par défaut de Supabase peut envoyer uniquement aux adresses de l'équipe de l'organisation et est limité. Documentation : https://supabase.com/docs/guides/auth/auth-smtp . Ne publie jamais de mot de passe SMTP ou de clé secrète dans GitHub.
+6. Actualise IRONLOG sur tes appareils. Si tu as déjà configuré un SMTP personnalisé valide, il n'est pas nécessaire de le remplacer.
+
+## Utilisation
+- Dans les paramètres d'IRONLOG, côté connexion, sélectionne « Mot de passe oublié ? ».
+- Saisis ton adresse e-mail et demande le lien. La réponse ne confirme pas si un compte existe.
+- Ouvre le lien reçu par e-mail ; la page vérifie la session de réinitialisation auprès de Supabase.
+- Renseigne deux fois un nouveau mot de passe (8 caractères minimum), valide puis retourne à IRONLOG pour te connecter.
+- Si le lien a expiré, a déjà été utilisé, ou si tu recharges la page de changement, demande un nouveau lien.
+- Les mots de passe et les jetons transitoires ne sont pas stockés dans les données IRONLOG ni envoyés au tableau de suivi. Le client de récupération utilise une session indépendante en mémoire et ne déclenche pas la synchronisation du carnet. La page ne modifie pas les séances, le calendrier, le calcul musculaire ni les records.
+- Les tests simulés vérifient le lien, la session, les mots de passe, les refus et les limites, ainsi que l'affichage du bouton et la compatibilité des fonctions existantes. L'envoi réel et l'ouverture du lien par e-mail doivent être testés après configuration du SMTP et publication sur GitHub.
+
+---
+
 # IRONLOG V26 — Football et Cheerleading
 
 Deux activités supplémentaires dans le calendrier : Football et Cheerleading. Programmation, répétition, validation et synchronisation fonctionnent comme pour les autres sports. Aucun changement de Supabase ni du calcul musculaire. Décompresser puis publier tous les fichiers sur le dépôt existant et actualiser les deux appareils.

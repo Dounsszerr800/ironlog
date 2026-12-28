@@ -561,3 +561,24 @@ button:focus-visible,select:focus-visible,input:focus-visible,summary:focus-visi
  .calendar-entry{padding:9px;gap:7px}.calendar-entry-state{font-size:9px;padding:5px}
  .nav-icon{width:34px}.calendar-title .btn{padding-inline:9px;font-size:12px}
 }
+
+/* V27 – password recovery */
+.cloud-forgot-link{display:block;color:#ff8792;text-decoration:underline;text-underline-offset:3px;font-size:12px;font-weight:700;text-align:center;padding:11px 5px 5px}
+.recovery-body{min-height:100vh;background:radial-gradient(ellipse at 50% 5%,#2b131a 0%,#111114 38%,#0d0d10 100%);color:#f6f3f5}
+.recovery-brand{display:flex;align-items:center;justify-content:center;gap:12px;padding:calc(30px + env(safe-area-inset-top,0px)) 18px 4px;font-size:22px;font-weight:850;letter-spacing:-.03em}
+.recovery-brand>span>span{color:#ef5366}
+.recovery-shell{width:100%;max-width:480px;margin:0 auto;padding:24px 16px 40px}
+.recovery-card{background:#1b191e;border:1px solid #3b3038;border-radius:20px;padding:24px 20px;box-shadow:0 12px 44px #0005}
+.recovery-mark{display:grid;place-items:center;width:52px;height:52px;border-radius:15px;background:#3a1c27;border:1px solid #60313e;color:#ff8c9b;margin-bottom:16px}
+.recovery-card h1{font-size:25px;line-height:1.15;letter-spacing:-.04em;margin:0 0 9px}
+.recovery-intro{font-size:13px;color:#b9b4c0;line-height:1.55;margin-bottom:19px}
+.recovery-form[hidden],.recovery-status[hidden],#recoveryRetry[hidden]{display:none!important}
+.recovery-form .field{font-size:16px;min-height:47px}
+.recovery-form .btn{min-height:46px;margin-top:15px}
+.recovery-show{display:flex;align-items:center;gap:8px;font-size:12px;color:#c1bbc8;margin-top:13px}
+.recovery-show input{width:17px;height:17px;accent-color:#e54657}
+.recovery-back{display:block;text-align:center;text-decoration:none;color:#b7b2be;font-size:13px;padding:13px 0 0;font-weight:700}
+.recovery-status{font-size:12px;color:#bdb9c4;background:#242128;border-radius:10px;padding:10px 12px;margin:13px 0 0;line-height:1.6;border:1px solid #363138}
+.recovery-status[data-kind="success"]{background:#1a3227;border-color:#28503b;color:#a6e2bd}
+.recovery-status[data-kind="error"]{background:#3a202a;border-color:#59303b;color:#ffacb7}
+#recoveryRetry{margin-top:13px;min-height:44px;font-size:12px}
