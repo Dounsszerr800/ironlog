@@ -423,3 +423,19 @@ button:focus-visible,select:focus-visible,input:focus-visible,summary:focus-visi
   .nav-item{font-size:9px}
 }
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{transition:none!important;animation:none!important}}
+
+/* V22 — stopwatch, device local and independent of saved workouts */
+.chrono-card{margin:0 0 12px;padding:15px 16px 16px;background:linear-gradient(145deg,#191518,#131315 65%);border-color:#3a292e}
+.chrono-heading{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.chrono-heading h2{display:flex;align-items:center;gap:7px;font-size:16px;font-weight:750}
+.chrono-icon{display:inline-grid;place-items:center;width:25px;height:25px;color:#ff717c;font-size:23px;line-height:1}
+.chrono-status{font-size:11px;font-weight:700;color:#a6a6af;white-space:nowrap;display:flex;align-items:center;gap:5px}
+.chrono-status::before{content:"";width:6px;height:6px;border-radius:50%;background:#71717a}
+.chrono-status[data-running="true"]{color:#ff8792}
+.chrono-status[data-running="true"]::before{background:#ff6574;box-shadow:0 0 8px #ff65744d}
+.chrono-display{font-size:clamp(35px,10.5vw,52px);font-weight:850;font-variant-numeric:tabular-nums;letter-spacing:-.05em;line-height:1.12;display:block;text-align:center;margin:15px 0 17px;color:#f8f8fa;white-space:nowrap}
+.chrono-actions{display:grid;grid-template-columns:1fr 1fr;gap:9px}
+.chrono-actions .btn{min-width:0;padding:0 9px;min-height:44px;font-size:13px;font-weight:750}
+.chrono-actions .btn:disabled{opacity:.42;cursor:default}
+@media(min-width:600px){.chrono-card{padding:18px 19px}.chrono-actions{max-width:460px;margin:0 auto}}
+@media(max-width:350px){.chrono-card{padding:13px}.chrono-actions .btn{font-size:12px}}

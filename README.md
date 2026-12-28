@@ -1,3 +1,17 @@
+# IRONLOG V22 — Chronomètre
+
+- Chronomètre accessible en haut de l’accueil, avec affichage heures:minutes:secondes.
+- Démarrer, mettre en pause, reprendre et remettre à zéro.
+- Le temps écoulé est calculé à partir d'une heure de départ enregistrée ; il reste cohérent après navigation, actualisation, verrouillage de l'écran et retour à l'application, même si le navigateur suspend les rafraîchissements.
+- L'état du chrono est enregistré localement sur chaque appareil et n'est pas synchronisé entre appareils. Il ne modifie ni les séances, ni les records, ni les statistiques musculaires.
+- Le cloud V21, les anciennes données, les exercices, le modèle 3D et le logo haltère sont conservés.
+
+Installation : décompresse le ZIP puis remplace les fichiers du dépôt GitHub existant. Aucun changement Supabase. Actualise sur le PC et le téléphone. Si nécessaire, ferme puis rouvre l'application ; ne supprime pas le stockage.
+
+Vérifications : syntaxe JavaScript, tests du chrono (démarrage, pause, reprise, remise à zéro, navigation, écran masqué, restauration), tests de régression de rendu et de logique, tests de fusion cloud simulés. Le rendu final sur appareil réel reste à vérifier.
+
+---
+
 # IRONLOG V21 — Logo haltère
 
 Le logo E est remplacé par une haltère rouge sur fond noir dans l’en-tête, l’onglet du navigateur et les icônes de l’application installée. Les fichiers d’icônes sont versionnés pour faciliter leur actualisation. Aucun autre changement dans l’interface, le code des séances, les graphiques, le modèle 3D ou le cloud.

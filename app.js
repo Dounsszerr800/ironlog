@@ -81,6 +81,83 @@ let sessionWeekOffset = 0;
 let recordMonthOffset = 0;
 let recordExerciseId = '';
 let anatomyImports = null;
+// Independent, device-local stopwatch: timestamps survive navigation,
+// display throttling, sleep and refresh without creating workout data.
+const CHRONO_KEY = 'ironlog-chrono-v1';
+function loadChrono() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(CHRONO_KEY) || 'null');
+    if (saved && Number.isFinite(saved.elapsedMs) && saved.elapsedMs >= 0 &&
+        (saved.runningSince === null || (Number.isFinite(saved.runningSince) && saved.runningSince >= 0))) {
+      return {elapsedMs:saved.elapsedMs,runningSince:saved.runningSince};
+    }
+  } catch {}
+  return {elapsedMs:0,runningSince:null};
+}
+let chrono = loadChrono();
+let chronoInterval = null;
+function chronoElapsed(now = Date.now()) {
+  return chrono.elapsedMs + (chrono.runningSince === null ? 0 : Math.max(0,now-chrono.runningSince));
+}
+function chronoText(ms = chronoElapsed()) {
+  const seconds = Math.floor(Math.max(0,ms)/1000);
+  const two = n => String(n).padStart(2,'0');
+  return [Math.floor(seconds/3600), Math.floor(seconds/60)%60, seconds%60].map(two).join(':');
+}
+function chronoLabel() {
+  return chrono.runningSince !== null?'En cours':chrono.elapsedMs>0?'En pause':'Prêt';
+}
+function persistChrono() {
+  try { localStorage.setItem(CHRONO_KEY, JSON.stringify(chrono)); }
+  catch { /* Timer still works in memory if local storage is unavailable. */ }
+}
+function toggleChrono(now = Date.now()) {
+  if (chrono.runningSince === null) chrono.runningSince=now;
+  else {
+    chrono.elapsedMs=chronoElapsed(now);
+    chrono.runningSince=null;
+  }
+  persistChrono();
+  syncChronoUI();
+}
+function resetChrono() {
+  chrono={elapsedMs:0,runningSince:null};
+  persistChrono();
+  syncChronoUI();
+}
+function stopChronoRefresh() {
+  if (chronoInterval !== null) clearInterval(chronoInterval);
+  chronoInterval=null;
+}
+function updateChronoDisplay() {
+  const display=document.getElementById('chronoDisplay');
+  if (!display || document.hidden) {stopChronoRefresh();return;}
+  const value=chronoText();
+  if(display.textContent!==value) display.textContent=value;
+}
+function syncChronoUI() {
+  stopChronoRefresh();
+  const display=document.getElementById('chronoDisplay');
+  if (!display) return;
+  const running=chrono.runningSince!==null;
+  display.textContent=chronoText();
+  const status=document.getElementById('chronoStatus');
+  if(status) {status.textContent=chronoLabel();status.dataset.running=String(running);}
+  const button=document.getElementById('chronoToggle');
+  if(button) {button.textContent=running?'Pause':chrono.elapsedMs>0?'Reprendre':'Démarrer';button.setAttribute('aria-pressed',String(running));}
+  const reset=document.getElementById('chronoReset');
+  if(reset) reset.disabled=!running&&chrono.elapsedMs===0;
+  if(running&&!document.hidden) chronoInterval=setInterval(updateChronoDisplay,200);
+}
+function renderChrono() {
+  const running=chrono.runningSince!==null;
+  return `<section class="card chrono-card" aria-labelledby="chronoHeading">
+    <div class="chrono-heading"><h2 id="chronoHeading"><span class="chrono-icon" aria-hidden="true">◴</span> Chronomètre</h2><span id="chronoStatus" class="chrono-status" data-running="${running}" role="status">${chronoLabel()}</span></div>
+    <output id="chronoDisplay" class="chrono-display" role="timer" aria-live="off">${chronoText()}</output>
+    <div class="chrono-actions"><button type="button" class="btn btn-primary" id="chronoToggle" data-action="chrono-toggle" aria-pressed="${running}">${running?'Pause':chrono.elapsedMs>0?'Reprendre':'Démarrer'}</button><button type="button" class="btn btn-secondary" id="chronoReset" data-action="chrono-reset" ${!running&&chrono.elapsedMs===0?'disabled':''}>Remettre à zéro</button></div>
+  </section>`;
+}
+
 let draft = null;
 let editingSessionId = null;
 let toastTimer = null;
@@ -311,6 +388,7 @@ function renderHome() {
   const latest = [...db.sessions].sort((a,b)=>b.date.localeCompare(a.date)||String(b.updatedAt||'').localeCompare(String(a.updatedAt||''))).slice(0,3);
   const drafts = db.sessions.filter(x=>!isValidatedSession(x)).length;
   return `<div class="dashboard-title"><div><p class="date-line">${new Date().toLocaleDateString('fr-FR',{weekday:'long',day:'numeric',month:'long'})}</p><h1>Accueil</h1></div></div>
+    ${renderChrono()}
     <section class="week-panel"><div class="week-panel-head"><div><h2>Cette semaine</h2><p>${esc(period.label)}</p></div><span class="week-number">${week.length}<small>séance${week.length!==1?'s':''}</small></span></div><div class="week-actions"><button class="btn btn-secondary btn-full" data-action="new-session">Nouvelle séance <span aria-hidden="true">＋</span></button><button class="btn btn-quiet btn-full" data-action="nav-history">Mon historique <span aria-hidden="true">›</span></button></div>${drafts?`<button class="draft-link" data-action="nav-drafts"><span><i></i>${drafts} séance${drafts>1?'s':''} en brouillon</span><span>Voir ›</span></button>`:''}</section>
     <div class="stats-grid dashboard-stats">${statCard('Séries',sets,'Cette semaine')}${statCard('Exercices suivis',records,'Records enregistrés')}${statCard('Séances validées',getValidatedSessions().length,'Depuis le début')}${statCard('Brouillons',drafts,'Non comptabilisés')}</div>
     <div class="section-head"><h2>Muscles cette semaine</h2><button class="section-link" data-action="nav-muscles">Vue 3D ›</button></div>
@@ -983,6 +1061,7 @@ function render() {
   if (muscleViewerCleanup) { muscleViewerCleanup(); muscleViewerCleanup = null; }
   const pages = { accueil: renderHome, seances: renderSessions, exercices: renderExercises, records: renderRecords, muscles: renderMuscles, historique: renderHistory };
   app.innerHTML = (pages[currentView] || renderHome)();
+  syncChronoUI();
   if (currentView === 'exercices') renderExercisesList();
   if (currentView === 'muscles') initMuscleViewer();
   document.querySelectorAll('.nav-item').forEach(button=>{
@@ -1018,6 +1097,7 @@ function startNewSession() {
   window.scrollTo({ top: 0, behavior: 'instant' });
 }
 function renderBuilder() {
+  stopChronoRefresh();
   document.querySelectorAll('.nav-item').forEach((button) => button.classList.remove('active'));
   const options = allExercises().sort((a,b) => a.name.localeCompare(b.name,'fr')).map((exercise) => `<option value="${esc(exercise.id)}">${esc(exercise.name)} · ${esc(exercise.category)}</option>`).join('');
   app.innerHTML = `<div class="page-title-row"><div><div class="eyebrow">${editingSessionId ? 'MODIFIER L’ENTRAÎNEMENT' : 'NOUVEL ENTRAÎNEMENT'}</div><h1>${editingSessionId ? 'Modifier la séance' : 'Créer une séance'}</h1><p class="page-subtitle">Renseigne chaque série au fur et à mesure.</p></div><button class="back-btn" data-action="cancel-builder" aria-label="Retour">×</button></div>
@@ -1210,7 +1290,9 @@ document.addEventListener('click', (event) => {
   if (!control) return;
   const action = control.dataset.action;
   const id = control.dataset.id;
-  if (action === 'new-session') { startNewSession(); }
+  if (action === 'chrono-toggle') { toggleChrono(); }
+  else if (action === 'chrono-reset') { resetChrono(); }
+  else if (action === 'new-session') { startNewSession(); }
   else if (action === 'nav-exercises') { setView('exercices'); }
   else if (action === 'nav-muscles') { setView('muscles'); }
   else if (action === 'nav-history') { sessionFilter='all'; setView('seances'); }
@@ -1316,6 +1398,12 @@ refreshCloudStatus(cloud.state);
 cloud.init();
 
 document.getElementById('settingsBtn').addEventListener('click', openSettings);
+document.addEventListener('visibilitychange', syncChronoUI);
+window.addEventListener('pageshow', () => { chrono=loadChrono();syncChronoUI(); });
+window.addEventListener('storage', (event) => {
+  if(event.key===CHRONO_KEY) {chrono=loadChrono();syncChronoUI();}
+});
+
 
 if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
   window.addEventListener('load', () => navigator.serviceWorker.register('./service-worker.js', {updateViaCache:'none'}).catch((error) => console.warn('Service worker non enregistré :', error)));
