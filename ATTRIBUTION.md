@@ -38,3 +38,6 @@ Silhouette féminine originale générée dans female-model.js avec combinaison 
 
 ## V35
 La silhouette féminine en combinaison est une création 3D originale pour IRONLOG. Sa géométrie et les 11 zones de sélection sont intégrées à atlas35.glb, compressé avec gltfpack. Cette carte est une représentation stylisée pour le suivi des séances. Le modèle masculin Écorché conserve les attributions et licences indiquées ci-dessus.
+
+## V36
+Le fichier atlas36.glb contient la silhouette féminine originale en combinaison avec une texture directionnelle de fibres produite pour IRONLOG et de nouveaux contours. Les vues de la carte masculine ont servi de référence visuelle. Le modèle féminin est un repère sportif stylisé.

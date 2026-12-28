@@ -1,5 +1,5 @@
 import { initIronSelects } from './select-ui.js?v=28';
-import { createCloudSync } from './cloud.js?v=35';
+import { createCloudSync } from './cloud.js?v=36';
 import { createSpotifyPanel } from './spotify.js?v=24';
 
 const STORAGE_KEY = 'ironlog-data-v1';
@@ -762,7 +762,7 @@ function renderMuscles() {
     <div class="stats-grid muscle-summary-grid"><div class="stat-card"><div class="stat-label">Groupes sollicités</div><div class="stat-value">${worked}</div><div class="stat-foot">Cette semaine</div></div><div class="stat-card"><div class="stat-label">Groupes cliquables</div><div class="stat-value">${MUSCLE_VIEW_GROUPS.length}</div><div class="stat-foot">Sur le modèle 3D</div></div></div>
     <div class="muscle-legend"><span><i class="legend-dot rest"></i>Pas travaillé</span><span><i class="legend-dot moderate"></i>Sollicité</span><span><i class="legend-dot high"></i>Bien travaillé</span></div>
     <section class="muscle-model-card">
-      <div class="muscle-model-head"><div><strong>${db.anatomyPreference?.model==='female'?'Carte féminine 3D · V35':'Modèle anatomique 3D'}</strong><small>Rotation libre à 360°</small></div><button class="muscle-reset" id="muscleReset" type="button" aria-label="Réinitialiser la rotation">↺ <span>Recentrer</span></button></div>
+      <div class="muscle-model-head"><div><strong>${db.anatomyPreference?.model==='female'?'Carte féminine 3D · V36':'Modèle anatomique 3D'}</strong><small>Rotation libre à 360°</small></div><button class="muscle-reset" id="muscleReset" type="button" aria-label="Réinitialiser la rotation">↺ <span>Recentrer</span></button></div>
       <div id="muscleViewer" class="muscle-viewer" aria-label="Modèle 3D anatomique : seuls onze groupes musculaires sont sélectionnables"><div class="muscle-viewer-loading">Chargement du modèle anatomique…</div></div>
       <div class="muscle-viewer-foot"><span id="muscleOrientation">VUE AVANT</span><span>Glisse pour tourner · touche un groupe autorisé</span></div>
     </section>
@@ -839,6 +839,7 @@ function mountMuscleViewer(THREE,GLTFLoader,MeshoptDecoder) {
   const muscleMeshes = [];
   const anatomyMeshes = [];
   const ownedMaterials = [];
+  const suitTextures = new Set();
 
   function makeOpaqueMaterial(material) {
     const makeOne = (source) => {
@@ -1097,6 +1098,7 @@ function mountMuscleViewer(THREE,GLTFLoader,MeshoptDecoder) {
     if (disposed) {
       gltf.scene.traverse((node) => {
         node.geometry?.dispose?.();
+        if (useFemale) node.material?.map?.dispose();
         if (Array.isArray(node.material)) node.material.forEach((mat) => mat.dispose?.());
         else node.material?.dispose?.();
       });
@@ -1174,8 +1176,10 @@ function mountMuscleViewer(THREE,GLTFLoader,MeshoptDecoder) {
           }
 
           const colorAttribute = node.geometry?.getAttribute('color');
-          // Keep the model's anatomy in the geometry, not in baked colour
-          // variations. This gives each non-selectable part the same deep red.
+          // Only the suit carries an embedded, monochrome fibre map.
+          // Preserve its UV transforms on every panel, including mirrored sides.
+          const fibre = meta.ironlogSuit && selectableGroup ? node.material?.map : null;
+          if (fibre) suitTextures.add(fibre);
           if (!meta.ironlogSuit && colorAttribute && !node.geometry.userData.ironlogStatusMap) {
             for (let i = 0; i < colorAttribute.count; i += 1) colorAttribute.setXYZ(i, 1, 1, 1);
             colorAttribute.needsUpdate = true;
@@ -1190,6 +1194,7 @@ function mountMuscleViewer(THREE,GLTFLoader,MeshoptDecoder) {
             roughness: 0.86,
             metalness: 0.0,
             vertexColors: Boolean(meta.ironlogSuit),
+            ...(fibre ? {map: fibre, bumpMap: fibre, bumpScale: 0.00125} : {}),
             emissive: new THREE.Color('#000000'),
             emissiveIntensity: 0,
             transparent: false,
@@ -1224,7 +1229,7 @@ function mountMuscleViewer(THREE,GLTFLoader,MeshoptDecoder) {
     loading.textContent = 'Le modèle anatomique ne peut pas être chargé. Vérifie ta connexion internet puis actualise la page.';
   };
   const useFemale = db.anatomyPreference?.model === 'female';
-  loader.load(useFemale ? './atlas35.glb' : ANATOMY_MODEL_URL, gltf => {
+  loader.load(useFemale ? './atlas36.glb' : ANATOMY_MODEL_URL, gltf => {
     acceptModel(gltf);
   }, onProgress, onError);
 
@@ -1242,6 +1247,7 @@ function mountMuscleViewer(THREE,GLTFLoader,MeshoptDecoder) {
     groupButtons.forEach((button) => button.removeEventListener('click', onGroupClick));
     reset?.removeEventListener('click', onReset);
     for (const mesh of anatomyMeshes) mesh.geometry?.dispose();
+    suitTextures.forEach((texture) => texture.dispose());
     ownedMaterials.forEach((material) => material?.dispose?.());
     renderer?.dispose();
   };
