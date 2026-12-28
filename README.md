@@ -12,7 +12,7 @@ Dans les paramètres, choisir Homme ou Femme et ouvrir Muscles. Une seule silhou
 
 Le groupe sélectionné apparaît en vert. Quand tu choisis un autre muscle, le précédent retrouve sa couleur de la semaine.
 
-Chaque groupe associe ses deux côtés à une seule sélection. Les 11 groupes sélectionnables restent les mêmes. Les fessiers suivent le volume enregistré sans ouvrir de fiche.
+Chaque groupe associe ses deux côtés à une seule sélection. Les 12 groupes sont sélectionnables, dont les fessiers. Les fessiers suivent le volume enregistré sans ouvrir de fiche.
 
 La couleur de chaque groupe suit le volume de la semaine validé depuis lundi. Une série principale compte pour une unité et une série secondaire pour une demi-unité.
 
@@ -22,3 +22,5 @@ La couleur de chaque groupe suit le volume de la semaine validé depuis lundi. U
 - Rouge corail à partir de cinq séries équivalentes.
 
 Les silhouettes sont des schémas sportifs stylisés. Les couleurs ne constituent ni un objectif de volume ni une mesure de la récupération.
+
+V40 : ajout des fessiers au radar et à la sélection, six exercices supplémentaires. Géométrie 3D inchangée.

@@ -1,6 +1,6 @@
 import { inkPanel, inkShell } from './ink39.js';
 import { initIronSelects } from './select-ui.js?v=28';
-import { createCloudSync } from './cloud.js?v=39';
+import { createCloudSync } from './cloud.js?v=40';
 import { createSpotifyPanel } from './spotify.js?v=24';
 
 const STORAGE_KEY = 'ironlog-data-v1';
@@ -16,7 +16,8 @@ const MUSCLE_VIEW_GROUPS = [
   { key: 'Épaules', label: 'Épaules', sources: ['Deltoïdes'] },
   { key: 'Abdos', label: 'Abdominaux', sources: ['Abdominaux', 'Obliques'] },
   { key: 'Pectoraux', label: 'Pectoraux', sources: ['Pectoraux'] },
-  { key: 'Avant-bras', label: 'Avant-bras', sources: ['Avant-bras'] }
+  { key: 'Avant-bras', label: 'Avant-bras', sources: ['Avant-bras'] },
+  { key: 'Fessiers', label: 'Fessiers', sources: ['Fessiers'] }
 ];
 const MUSCLE_VIEW_GROUP_BY_KEY = new Map(MUSCLE_VIEW_GROUPS.map((group) => [group.key, group]));
 const RESTING_MUSCLE_COLOR = '#49474d';
@@ -26,6 +27,12 @@ const LEGACY_MUSCLE_ALIASES = {
 };
 
 const DEFAULT_EXERCISES = [
+  { id: "glute-bridge", name: "Pont fessier", category: "Street workout", muscle: "Fessiers", secondary: ["Ischio-jambiers"], equipment: "Poids du corps", type: "Renforcement" },
+  { id: "hip-abduction", name: "Abduction de hanche", category: "Salle", muscle: "Fessiers", secondary: [], equipment: "Machine", type: "Renforcement" },
+  { id: "glute-kickback", name: "Kickback poulie", category: "Salle", muscle: "Fessiers", secondary: [], equipment: "Poulie", type: "Renforcement" },
+  { id: "romanian-deadlift", name: "Soulevé de terre roumain", category: "Salle", muscle: "Ischio-jambiers", secondary: ["Fessiers"], equipment: "Barre ou haltères", type: "Force" },
+  { id: "leg-press", name: "Presse à cuisses", category: "Salle", muscle: "Quadriceps", secondary: ["Fessiers"], equipment: "Machine", type: "Force" },
+  { id: "bodyweight-lunge", name: "Fentes", category: "Street workout", muscle: "Quadriceps", secondary: ["Fessiers"], equipment: "Poids du corps", type: "Renforcement" },
   { id: "bench-press", name: "Développé couché", category: "Salle", muscle: "Pectoraux", secondary: ["Triceps", "Deltoïdes"], equipment: "Barre", type: "Force" },
   { id: "incline-bench-bar", name: "Développé incliné", category: "Salle", muscle: "Pectoraux", secondary: ["Triceps", "Deltoïdes"], equipment: "Barre", type: "Hypertrophie" },
   { id: "incline-bench", name: "Développé incliné haltères", category: "Salle", muscle: "Pectoraux", secondary: ["Triceps", "Deltoïdes"], equipment: "Haltères", type: "Hypertrophie" },
@@ -327,7 +334,7 @@ function muscleBars(stats) {
   return `<div class="muscle-list">${entries.slice(0, 7).map(([name, value]) => `<div class="muscle-row"><span class="muscle-name">${esc(name)}</span><div class="progress-track"><div class="progress-fill" style="width:${Math.max(4, value / max * 100)}%"></div></div><span class="muscle-count">${Number.isInteger(value) ? value : value.toFixed(1)}</span></div>`).join('')}</div>`;
 }
 function muscleRadar(stats, compact = false) {
-  const order = ['Pectoraux','Épaules','Triceps','Biceps','Avant-bras','Abdos','Quadriceps','Ischio-jambiers','Mollets','Grands dorsaux','Trapèzes'];
+  const order = ['Pectoraux','Épaules','Triceps','Biceps','Avant-bras','Abdos','Quadriceps','Ischio-jambiers','Fessiers','Mollets','Grands dorsaux','Trapèzes'];
   const aliases = {'Pectoraux':'Pecs','Grands dorsaux':'Dorsaux','Ischio-jambiers':'Ischios','Abdos':'Abdos'};
   const groups = order.map(key => MUSCLE_VIEW_GROUP_BY_KEY.get(key));
   const values = groups.map(group => group.sources.reduce((sum, source) => sum + (stats[source] || 0), 0));
@@ -655,7 +662,7 @@ function muscleStatus(value) {
 }
 function muscleViewerValue(groupKey) {
   const group = MUSCLE_VIEW_GROUP_BY_KEY.get(groupKey);
-  if (!group) return groupKey === 'Fessiers' ? currentWeekMuscleStats.Fessiers || 0 : 0;
+  if (!group) return 0;
   return group.sources.reduce((total, source) => total + (currentWeekMuscleStats[source] || 0), 0);
 }
 function muscleViewerGroupStatus(groupKey) {
@@ -696,13 +703,12 @@ function updateMuscleDetail(muscle, entityKey = null) {
 function renderMuscles() {
   currentWeekMuscleStats = effectiveMuscleStats(getWeekSessions());
   muscleViewerStatus = Object.fromEntries(MUSCLE_VIEW_GROUPS.map((group) => [group.key, muscleViewerGroupStatus(group.key)]));
-  muscleViewerStatus.Fessiers = muscleViewerGroupStatus('Fessiers');
   const worked = MUSCLE_VIEW_GROUPS.filter((group) => muscleViewerValue(group.key) > 0).length;
   return `<h1>Carte musculaire</h1><p class="page-subtitle">Séances validées cette semaine.</p>
     <div class="stats-grid muscle-summary-grid"><div class="stat-card"><div class="stat-label">Groupes sollicités</div><div class="stat-value">${worked}</div><div class="stat-foot">Cette semaine</div></div><div class="stat-card"><div class="stat-label">Groupes cliquables</div><div class="stat-value">${MUSCLE_VIEW_GROUPS.length}</div><div class="stat-foot">Sur le modèle 3D</div></div></div>
     <div class="muscle-legend"><span><i class="legend-dot rest"></i>Repos</span><span><i class="legend-dot light"></i>Léger</span><span><i class="legend-dot moderate"></i>Modéré</span><span><i class="legend-dot high"></i>Élevé</span></div>
     <section class="muscle-model-card ink-card">
-      <div class="muscle-model-head"><div><strong>${db.anatomyPreference?.model==='female'?'Femme':'Homme'} · 3D</strong><small>IRONLOG · V39</small></div>
+      <div class="muscle-model-head"><div><strong>${db.anatomyPreference?.model==='female'?'Femme':'Homme'} · 3D</strong><small>IRONLOG · V40</small></div>
         <div class="ink-controls"><button class="muscle-reset" id="muscleReset" type="button" aria-label="Recentrer la vue" title="Recentrer">↺</button></div>
       </div>
       <div id="muscleViewer" class="muscle-viewer" aria-label="Carte musculaire interactive à 360 degrés"><div class="muscle-viewer-loading">Chargement du modèle…</div></div>
@@ -710,7 +716,7 @@ function renderMuscles() {
     </section>
     <div class="muscle-group-picker-wrap"><div class="muscle-group-picker-title">GROUPES MUSCULAIRES</div><div class="muscle-group-picker" role="group" aria-label="Sélectionner un groupe musculaire">${MUSCLE_VIEW_GROUPS.map((group) => `<button type="button" data-muscle-group="${esc(group.key)}" aria-pressed="false">${esc(group.label)}</button>`).join('')}</div></div>
     <section id="muscleDetail" class="muscle-detail-card" aria-live="polite"></section>
-    <p class="chart-note">Volume hebdomadaire en séries équivalentes. Gris au repos, ocre sous 2, jaune de 2 à moins de 5, corail dès 5. Les fessiers sont colorés sans fiche distincte.</p>`;
+    <p class="chart-note">Volume hebdomadaire en séries équivalentes. Gris au repos, ocre sous 2, jaune de 2 à moins de 5, corail dès 5.</p>`;
 }
 
 async function initMuscleViewer() {
