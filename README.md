@@ -29,3 +29,15 @@ La bibliothèque par défaut contient 36 exercices personnalisés, classés par 
 
 
 V17 : le bouton de fin valide la séance et actualise les muscles sollicités. Les groupes musculaires utilisent maintenant une échelle orange : orange clair (un peu travaillé), orange foncé (bien travaillé). Les anciennes séances sont conservées et restent comptabilisées.
+
+
+## V18 — validation, radar et interface
+- Une séance nouvellement enregistrée reste en brouillon et n'alimente pas les statistiques, les muscles ou les records.
+- Depuis le détail d'une séance, le bouton « Valider la séance » l'ajoute aux statistiques.
+- Une séance modifiée repasse en brouillon et doit être validée à nouveau.
+- Les séances historiques sans champ `completed` restent comptabilisées pour préserver l'historique V17.
+- Radar hebdomadaire des onze groupes musculaires sur l'accueil.
+- Graphique mensuel du nombre de séries sur l'écran Records.
+- Logo IRONLOG redessiné en SVG.
+
+La synchronisation cloud PC/téléphone n'est pas activée dans cette archive : elle nécessite un projet backend et une configuration propre à ton compte (URL publique du projet et clé anon), ainsi qu'un système de connexion. Aucune clé secrète n'est intégrée au code.

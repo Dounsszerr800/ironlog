@@ -79,6 +79,7 @@ let currentView = 'accueil';
 let exerciseQuery = '';
 let exerciseFilter = 'Tous';
 let draft = null;
+let editingSessionId = null;
 let toastTimer = null;
 let selectedMuscle = 'Pectoraux';
 let selectedAnatomicalStructure = null;
@@ -130,7 +131,9 @@ function isThisWeek(iso) {
   const end = new Date(start); end.setDate(end.getDate() + 7);
   return d >= start && d < end;
 }
-function getWeekSessions() { return db.sessions.filter((session) => isThisWeek(session.date)); }
+function isValidatedSession(session) { return session.completed === true || session.completed === undefined; }
+function getValidatedSessions() { return db.sessions.filter(isValidatedSession); }
+function getWeekSessions() { return getValidatedSessions().filter((session) => isThisWeek(session.date)); }
 function sessionSetCount(session) { return session.exercises.reduce((total, item) => total + item.sets.length, 0); }
 function sessionVolume(session) {
   return session.exercises.reduce((total, item) => total + item.sets.reduce((sum, set) => sum + (Number(set.weight) || 0) * (Number(set.reps) || 0), 0), 0);
@@ -151,7 +154,7 @@ function effectiveMuscleStats(sessions) {
 }
 function allRecords() {
   const records = new Map();
-  db.sessions.forEach((session) => session.exercises.forEach((item) => {
+  getValidatedSessions().forEach((session) => session.exercises.forEach((item) => {
     item.sets.forEach((set) => {
       const weight = Number(set.weight) || 0;
       const reps = Number(set.reps) || 0;
@@ -165,7 +168,7 @@ function allRecords() {
 }
 function exerciseBest(id) { return allRecords().find((record) => record.exerciseId === id) || null; }
 function exerciseProgressChart(id) {
-  const points = db.sessions
+  const points = getValidatedSessions()
     .filter((session) => session.exercises.some((item) => item.exerciseId === id))
     .map((session) => {
       const item = session.exercises.find((entry) => entry.exerciseId === id);
@@ -210,7 +213,7 @@ function sessionCard(session) {
   const exCount = session.exercises.length;
   return `<button class="session-card" data-action="session-detail" data-id="${esc(session.id)}" style="width:100%;text-align:left;color:inherit">
     <span class="session-date"><strong>${dateObj(session.date).getDate()}</strong><span>${dateObj(session.date).toLocaleDateString('fr-FR',{month:'short'})}</span></span>
-    <span class="session-info"><h3>${esc(session.name)}</h3><p>${esc(session.category)} · ${exCount} exercice${exCount>1?'s':''} · ${sessionSetCount(session)} séries</p></span>
+    <span class="session-info"><h3>${esc(session.name)}</h3><p>${esc(session.category)} · ${exCount} exercice${exCount>1?'s':''} · ${sessionSetCount(session)} séries · ${isValidatedSession(session) ? 'validée' : 'brouillon'}</p></span>
     <span class="session-arrow">›</span>
   </button>`;
 }
@@ -220,11 +223,45 @@ function muscleBars(stats) {
   const max = Math.max(...entries.map((entry) => entry[1]));
   return `<div class="muscle-list">${entries.slice(0, 7).map(([name, value]) => `<div class="muscle-row"><span class="muscle-name">${esc(name)}</span><div class="progress-track"><div class="progress-fill" style="width:${Math.max(4, value / max * 100)}%"></div></div><span class="muscle-count">${Number.isInteger(value) ? value : value.toFixed(1)}</span></div>`).join('')}</div>`;
 }
+function muscleRadar(stats, compact = false) {
+  const groups = MUSCLE_VIEW_GROUPS;
+  const values = groups.map((group) => group.sources.reduce((sum, source) => sum + (stats[source] || 0), 0));
+  const max = Math.max(4, ...values);
+  const cx = 160, cy = 142, radius = compact ? 91 : 104;
+  const point = (index, scale) => { const angle = -Math.PI / 2 + index * Math.PI * 2 / groups.length; return [cx + Math.cos(angle) * radius * scale, cy + Math.sin(angle) * radius * scale]; };
+  const polygon = values.map((value, i) => point(i, Math.max(.035, value / max)).map((v) => v.toFixed(1)).join(',')).join(' ');
+  const rings = [.25,.5,.75,1].map((scale) => `<polygon class="radar-grid" points="${groups.map((_,i)=>point(i,scale).map(v=>v.toFixed(1)).join(',')).join(' ')}"/>`).join('');
+  const axes = groups.map((group,i) => { const [x,y]=point(i,1.17); const anchor=x<cx-8?'end':x>cx+8?'start':'middle'; return `<line class="radar-axis" x1="${cx}" y1="${cy}" x2="${point(i,1)[0]}" y2="${point(i,1)[1]}"/><text class="radar-label" x="${x}" y="${y}" text-anchor="${anchor}">${esc(group.label==='Abdominaux'?'Abdos':group.label)}</text>`; }).join('');
+  const dots = values.map((value,i)=>{const [x,y]=point(i,Math.max(.035,value/max));return `<circle class="radar-dot" cx="${x}" cy="${y}" r="3"/>`;}).join('');
+  return `<div class="radar-wrap ${compact?'radar-compact':''}"><svg viewBox="0 0 320 284" role="img" aria-label="Radar des onze groupes musculaires travaillés cette semaine">${rings}${axes}<polygon class="radar-area" points="${polygon}"/>${dots}</svg><div class="radar-legend"><span><i class="legend-rest"></i>Repos</span><span><i class="legend-work"></i>Travail effectué</span></div></div>`;
+}
+function monthlyRecordsChart() {
+  const validated = [...getValidatedSessions()].sort((a,b)=>a.date.localeCompare(b.date));
+  if (!validated.length) return '<p class="muted">Valide tes séances pour afficher tes records mensuels.</p>';
+  const bestByExercise = new Map();
+  const byMonth = new Map();
+  validated.forEach((session) => {
+    const month = session.date.slice(0,7);
+    session.exercises.forEach((item) => item.sets.forEach((set) => {
+      const weight = Number(set.weight) || 0;
+      const reps = Number(set.reps) || 0;
+      const previous = bestByExercise.get(item.exerciseId);
+      if (!previous || weight > previous.weight || (weight === previous.weight && reps > previous.reps)) {
+        byMonth.set(month,(byMonth.get(month)||0)+1);
+        bestByExercise.set(item.exerciseId,{weight,reps});
+      }
+    }));
+  });
+  const entries = [...byMonth.entries()].sort((a,b)=>a[0].localeCompare(b[0])).slice(-6);
+  if (!entries.length) return '<p class="muted">Aucun nouveau record enregistré sur cette période.</p>';
+  const max = Math.max(1,...entries.map(([,v])=>v));
+  return `<div class="monthly-chart">${entries.map(([month,value])=>`<div class="month-column"><strong>${value}</strong><div class="month-bar-track"><i style="height:${Math.max(5,value/max*100)}%"></i></div><small>${new Date(`${month}-15T12:00:00`).toLocaleDateString('fr-FR',{month:'short'})}</small></div>`).join('')}</div><p class="muted chart-note">Nouveaux records personnels établis par mois, séances validées uniquement.</p>`;
+}
 function renderHome() {
   const week = getWeekSessions();
   const sets = week.reduce((sum, session) => sum + sessionSetCount(session), 0);
   const records = allRecords().length;
-  const latest = [...db.sessions].sort((a, b) => b.date.localeCompare(a.date)).slice(0, 3);
+  const latest = [...getValidatedSessions()].sort((a, b) => b.date.localeCompare(a.date)).slice(0, 3);
   const stats = effectiveMuscleStats(week);
   return `<div class="eyebrow">TON CARNET D'ENTRAÎNEMENT</div>
     <h1>On passe<br>au travail.</h1>
@@ -234,10 +271,10 @@ function renderHome() {
       <div class="stat-card"><div class="stat-label">Séances · semaine</div><div class="stat-value">${week.length}</div><div class="stat-foot">Depuis lundi</div></div>
       <div class="stat-card"><div class="stat-label">Séries · semaine</div><div class="stat-value">${sets}</div><div class="stat-foot">Séries enregistrées</div></div>
       <div class="stat-card"><div class="stat-label">Records suivis</div><div class="stat-value">${records}</div><div class="stat-foot">Exercices avec résultat</div></div>
-      <div class="stat-card"><div class="stat-label">Séances au total</div><div class="stat-value">${db.sessions.length}</div><div class="stat-foot">Dans ton historique</div></div>
+      <div class="stat-card"><div class="stat-label">Séances au total</div><div class="stat-value">${getValidatedSessions().length}</div><div class="stat-foot">Séances validées</div></div>
     </div>
     <div class="section-head"><h2>Muscles cette semaine</h2><button class="section-link" data-action="nav-muscles">Détails →</button></div>
-    <div class="card">${muscleBars(stats)}<p class="muted" style="font-size:9px;margin:13px 0 0">Les séries principales comptent 1 et les muscles secondaires 0,5. Indicateur estimatif.</p></div>
+    <div class="card">${muscleRadar(stats,true)}<p class="muted" style="font-size:9px;margin:4px 0 0">Séries principales : 1 · muscles secondaires : 0,5. Séances validées uniquement.</p></div>
     <div class="section-head"><h2>Dernières séances</h2><button class="section-link" data-action="nav-history">Tout voir →</button></div>
     ${latest.length ? latest.map(sessionCard).join('') : emptyState('▤', 'Aucune séance pour le moment', 'Enregistre ta première séance pour commencer ton historique.', 'Créer ma première séance', 'new-session')}
     <div class="notice" style="margin-top:17px">Tes données d'entraînement sont enregistrées sur cet appareil. Pense à faire un export depuis les paramètres pour garder une sauvegarde.</div>`;
@@ -245,7 +282,7 @@ function renderHome() {
 function renderSessions() {
   const sorted = [...db.sessions].sort((a, b) => b.date.localeCompare(a.date));
   return `<div class="eyebrow">ENTRAÎNEMENT</div><div class="page-title-row"><div><h1>Mes séances</h1><p class="page-subtitle">Crée et retrouve tes entraînements.</p></div><button class="btn btn-primary btn-small" data-action="new-session">＋ Ajouter</button></div>
-    <div class="stats-grid"><div class="stat-card"><div class="stat-label">Cette semaine</div><div class="stat-value">${totalWorkoutsThisWeek()}</div><div class="stat-foot">Séances</div></div><div class="stat-card"><div class="stat-label">Au total</div><div class="stat-value">${db.sessions.length}</div><div class="stat-foot">Séances enregistrées</div></div></div>
+    <div class="stats-grid"><div class="stat-card"><div class="stat-label">Cette semaine</div><div class="stat-value">${totalWorkoutsThisWeek()}</div><div class="stat-foot">Séances</div></div><div class="stat-card"><div class="stat-label">Au total</div><div class="stat-value">${getValidatedSessions().length}</div><div class="stat-foot">Séances validées</div></div></div>
     <div class="section-head"><h2>Historique</h2><span class="muted" style="font-size:10px">${sorted.length} séance${sorted.length>1?'s':''}</span></div>
     ${sorted.length ? sorted.map(sessionCard).join('') : emptyState('▤', 'Ton historique est vide', 'Tes séances enregistrées apparaîtront ici.', 'Créer une séance', 'new-session')}`;
 }
@@ -275,7 +312,8 @@ function renderRecords() {
   return `<div class="eyebrow">PERFORMANCES</div><h1>Mes records</h1><p class="page-subtitle">Tes meilleures séries enregistrées par exercice.</p>
     <div class="card"><div class="section-head" style="margin:0 0 7px"><h2>Records personnels</h2><span class="pill">${records.length} suivis</span></div>
     ${top.length ? top.map((record) => `<div class="record-row"><div><strong>${esc(record.name)}</strong><small>${esc(record.category)} · ${formatDate(record.date, {day:'numeric',month:'short',year:'numeric'})}</small></div><div class="record-value">${record.weight} kg <span style="color:var(--muted);font-size:10px">× ${record.reps}</span></div></div>`).join('') : `<p class="muted" style="font-size:12px">Tes records apparaîtront dès que tu auras enregistré des séries.</p>`}</div>
-    <div class="notice" style="margin-top:13px">Le record affiché est ta charge externe la plus élevée enregistrée, puis le plus grand nombre de répétitions à cette charge. Pour les exercices au poids du corps, indique le lest ajouté (0 kg si aucun lest).</div>
+    <div class="section-head"><h2>Progression mensuelle</h2></div><div class="card">${monthlyRecordsChart()}</div>
+     <div class="notice" style="margin-top:13px">Le record affiché est ta charge externe la plus élevée enregistrée, puis le plus grand nombre de répétitions à cette charge. Pour les exercices au poids du corps, indique le lest ajouté (0 kg si aucun lest).</div>
     ${records.length > 6 ? `<div class="section-head"><h2>Tous les records</h2></div><div class="card">${records.slice(6).map((record) => `<div class="record-row"><div><strong>${esc(record.name)}</strong><small>${formatDate(record.date)}</small></div><div class="record-value">${record.weight} kg × ${record.reps}</div></div>`).join('')}</div>` : ''}`;
 }
 function muscleStatus(value) {
@@ -873,6 +911,7 @@ function readDraftFromDOM() {
   });
 }
 function startNewSession() {
+  editingSessionId = null;
   draft = { id: `s-${Date.now()}`, name: 'Séance du jour', date: todayISO(), category: 'Salle', notes: '', exercises: [] };
   currentView = 'builder';
   renderBuilder();
@@ -881,13 +920,13 @@ function startNewSession() {
 function renderBuilder() {
   document.querySelectorAll('.nav-item').forEach((button) => button.classList.remove('active'));
   const options = allExercises().sort((a,b) => a.name.localeCompare(b.name,'fr')).map((exercise) => `<option value="${esc(exercise.id)}">${esc(exercise.name)} · ${esc(exercise.category)}</option>`).join('');
-  app.innerHTML = `<div class="page-title-row"><div><div class="eyebrow">NOUVEL ENTRAÎNEMENT</div><h1>Créer une séance</h1><p class="page-subtitle">Renseigne chaque série au fur et à mesure.</p></div><button class="back-btn" data-action="cancel-builder" aria-label="Retour">×</button></div>
+  app.innerHTML = `<div class="page-title-row"><div><div class="eyebrow">${editingSessionId ? 'MODIFIER L’ENTRAÎNEMENT' : 'NOUVEL ENTRAÎNEMENT'}</div><h1>${editingSessionId ? 'Modifier la séance' : 'Créer une séance'}</h1><p class="page-subtitle">Renseigne chaque série au fur et à mesure.</p></div><button class="back-btn" data-action="cancel-builder" aria-label="Retour">×</button></div>
     <div class="card"><label class="form-label" for="draftName">Nom de la séance</label><input id="draftName" class="field" maxlength="55" value="${esc(draft.name)}" placeholder="Ex. Haut du corps"><div class="field-row"><div><label class="form-label" for="draftDate">Date</label><input id="draftDate" class="field" type="date" value="${esc(draft.date)}"></div><div><label class="form-label" for="draftCategory">Type</label><select id="draftCategory" class="field"><option ${draft.category==='Salle'?'selected':''}>Salle</option><option ${draft.category==='Street workout'?'selected':''}>Street workout</option><option ${draft.category==='Mixte'?'selected':''}>Mixte</option></select></div></div></div>
     <div class="section-head"><h2>Exercices et séries</h2><span class="muted" style="font-size:10px">${draft.exercises.length} ajouté${draft.exercises.length>1?'s':''}</span></div>
     <div id="builderExercises">${draft.exercises.map((item, index) => builderExerciseHTML(item, index)).join('')}</div>
     <div class="add-exercise-panel"><label class="form-label" for="exercisePicker" style="margin-top:0">Ajouter un exercice</label><div class="add-exercise-row"><select class="field" id="exercisePicker"><option value="">Choisir un mouvement…</option>${options}</select><button class="btn btn-secondary" data-action="builder-add">Ajouter</button></div><button class="section-link" data-action="add-exercise" style="margin-top:7px">＋ Créer un exercice personnalisé</button></div>
     <label class="form-label" for="draftNotes">Notes (facultatif)</label><textarea id="draftNotes" class="field" placeholder="Sensations, technique, remarques…">${esc(draft.notes)}</textarea>
-    <div class="sticky-save"><button class="btn btn-primary btn-full" data-action="save-session">Terminer la séance ✓</button></div>`;
+    <div class="sticky-save"><button class="btn btn-primary btn-full" data-action="save-session">${editingSessionId ? 'Enregistrer les modifications' : 'Enregistrer la séance'}</button></div>`;
 }
 function builderExerciseHTML(item, index) {
   const sets = item.sets.map((set, setIndex) => `<div class="set-row"><span class="set-number">${setIndex+1}</span><input aria-label="Charge en kg" type="number" min="0" step="0.5" placeholder="kg" value="${esc(set.weight)}" data-set-input="weight" data-exercise-index="${index}" data-set-index="${setIndex}"><input aria-label="Répétitions" type="number" min="0" step="1" placeholder="reps" value="${esc(set.reps)}" data-set-input="reps" data-exercise-index="${index}" data-set-index="${setIndex}"><button class="remove-set" data-action="remove-set" data-exercise-index="${index}" data-set-index="${setIndex}" aria-label="Supprimer la série">×</button></div>`).join('');
@@ -906,13 +945,15 @@ function saveSession() {
   if (!draft.date) { showToast('Choisis une date.'); return; }
   const exercises = draft.exercises.map((item) => ({ ...item, sets: item.sets.map((set) => ({ weight: Math.max(0, Number(set.weight) || 0), reps: Math.max(0, Math.floor(Number(set.reps) || 0)) })).filter((set) => set.reps > 0) })).filter((item) => item.sets.length);
   if (!exercises.length) { showToast('Ajoute au moins un exercice avec une série complétée.'); return; }
-  const session = { id: draft.id, name: cleanName, date: draft.date, category: draft.category, notes: (draft.notes || '').trim(), exercises, completed: true, completedAt: new Date().toISOString(), createdAt: new Date().toISOString() };
-  db.sessions.push(session);
+  const previous = db.sessions.find((item) => item.id === draft.id);
+  const session = { id: draft.id, name: cleanName, date: draft.date, category: draft.category, notes: (draft.notes || '').trim(), exercises, completed: false, createdAt: previous?.createdAt || new Date().toISOString(), updatedAt: new Date().toISOString() };
+  if (previous) db.sessions = db.sessions.map((item) => item.id === session.id ? session : item);
+  else db.sessions.push(session);
   db.sessions.sort((a,b) => b.date.localeCompare(a.date));
   saveDB();
-  draft = null;
+  draft = null; editingSessionId = null;
   setView('seances');
-  showToast('Séance terminée : muscles mis à jour.');
+  showToast('Séance enregistrée en brouillon. Valide-la pour actualiser les statistiques.');
 }
 function openModal(title, body, actions = '') {
   modalRoot.innerHTML = `<div class="modal-backdrop" data-action="backdrop-close"><section class="modal" role="dialog" aria-modal="true" aria-label="${String(title).replace(/"/g, '&quot;')}"><div class="modal-top"><h2>${title}</h2><button type="button" class="modal-close" data-action="close-modal" aria-label="Fermer la fenêtre">×</button></div>${body}${actions ? `<div class="modal-actions" style="display:flex;gap:8px;margin-top:16px">${actions}</div>` : ''}</section></div>`;
@@ -930,27 +971,43 @@ function openExerciseDetail(id) {
   const exercise = allExercises().find((item) => item.id === id);
   if (!exercise) return;
   const record = exerciseBest(id);
-  const history = db.sessions.flatMap((session) => session.exercises.filter((item) => item.exerciseId === id).map((item) => ({ session, item }))).sort((a,b) => b.session.date.localeCompare(a.session.date)).slice(0, 6);
+  const history = getValidatedSessions().flatMap((session) => session.exercises.filter((item) => item.exerciseId === id).map((item) => ({ session, item }))).sort((a,b) => b.session.date.localeCompare(a.session.date)).slice(0, 6);
   const secondary = exercise.secondary?.length ? exercise.secondary.join(', ') : 'Aucun renseigné';
   const body = `<span class="pill">${esc(exercise.category)}</span><p style="margin:11px 0 4px">${esc(exercise.type || 'Non précisé')} · ${esc(exercise.equipment || 'Matériel non précisé')}</p><div class="detail-stat-grid"><div class="detail-stat"><span>Muscle principal</span><strong style="font-size:14px">${esc(exercise.muscle)}</strong></div><div class="detail-stat"><span>Record enregistré</span><strong>${record ? `${record.weight} kg` : '—'}</strong></div></div><p><strong style="color:var(--text)">Muscles secondaires :</strong> ${esc(secondary)}</p><div class="section-head"><h3>Progression</h3></div>${exerciseProgressChart(id)}<div class="section-head"><h3>Historique récent</h3></div>${history.length ? history.map(({session,item}) => `<div class="record-row"><div><strong>${formatDate(session.date,{day:'numeric',month:'short',year:'numeric'})}</strong><small>${item.sets.length} série${item.sets.length>1?'s':''}</small></div><div class="record-value" style="font-size:13px">${Math.max(...item.sets.map(s=>s.weight))} kg</div></div>`).join('') : `<p class="muted">Aucune performance enregistrée pour cet exercice.</p>`}`;
   let actions = `<button class="btn btn-primary" data-action="use-exercise" data-id="${esc(id)}">Ajouter à une séance</button>`;
   if (db.customExercises.some((item) => item.id === id)) actions += `<button class="btn btn-danger" data-action="delete-custom-exercise" data-id="${esc(id)}">Supprimer</button>`;
   openModal(esc(exercise.name), body, actions);
 }
+function editSession(id) {
+  const session = db.sessions.find((item) => item.id === id);
+  if (!session) return;
+  editingSessionId = id;
+  draft = { id: session.id, name: session.name, date: session.date, category: session.category, notes: session.notes || '', exercises: session.exercises.map((item) => ({ ...item, secondary: [...(item.secondary || [])], sets: item.sets.map((set) => ({ weight: String(set.weight ?? 0), reps: String(set.reps ?? '') })) })) };
+  closeModal(); currentView = 'builder'; renderBuilder(); window.scrollTo({ top: 0, behavior: 'instant' });
+}
+function validateSession(id) {
+  const session = db.sessions.find((item) => item.id === id);
+  if (!session) return;
+  session.completed = true; session.completedAt = new Date().toISOString(); session.updatedAt = new Date().toISOString();
+  saveDB(); closeModal(); render(); showToast('Séance validée : muscles et records actualisés.');
+}
 function openSessionDetail(id) {
   const session = db.sessions.find((item) => item.id === id);
   if (!session) return;
-  const body = `<span class="pill">${esc(session.category)}</span><p>${formatDate(session.date,{weekday:'long',day:'numeric',month:'long',year:'numeric'})} · ${session.exercises.length} exercice${session.exercises.length>1?'s':''} · ${sessionSetCount(session)} séries</p>
+  const validated = isValidatedSession(session);
+  const body = `<span class="pill">${esc(session.category)} · ${validated ? 'VALIDÉE' : 'BROUILLON'}</span><p>${formatDate(session.date,{weekday:'long',day:'numeric',month:'long',year:'numeric'})} · ${session.exercises.length} exercice${session.exercises.length>1?'s':''} · ${sessionSetCount(session)} séries</p>
     ${session.exercises.map((item) => `<div class="card" style="margin:9px 0;padding:12px"><strong style="font-size:12px">${esc(item.name)}</strong><div class="muted" style="font-size:10px;margin:4px 0 8px">${esc(item.muscle)}</div>${item.sets.map((set,index) => `<div class="record-row" style="padding:7px 0"><small>Série ${index+1}</small><strong>${set.weight} kg × ${set.reps}</strong></div>`).join('')}</div>`).join('')}
-    ${session.notes ? `<p><strong style="color:var(--text)">Notes :</strong> ${esc(session.notes)}</p>` : ''}`;
-  openModal(esc(session.name), body, `<button class="btn btn-danger" data-action="delete-session" data-id="${esc(id)}">Supprimer la séance</button>`);
+    ${session.notes ? `<p><strong style="color:var(--text)">Notes :</strong> ${esc(session.notes)}</p>` : ''}
+    <p class="muted" style="font-size:10px">${validated ? 'Cette séance est prise en compte dans tes statistiques.' : 'Cette séance ne compte pas encore dans les statistiques ni les records.'}</p>`;
+  const validateAction = validated ? '' : `<button class="btn btn-primary" data-action="validate-session" data-id="${esc(id)}">Valider la séance ✓</button>`;
+  openModal(esc(session.name), body, `${validateAction}<button class="btn btn-secondary" data-action="edit-session" data-id="${esc(id)}">Modifier</button><button class="btn btn-danger" data-action="delete-session" data-id="${esc(id)}">Supprimer</button>`);
 }
 function openAddExercise() {
   const body = `<form id="newExerciseForm"><label class="form-label" for="newExName">Nom de l'exercice</label><input class="field" id="newExName" name="name" maxlength="50" required placeholder="Ex. Tractions prise neutre"><div class="field-row"><div><label class="form-label" for="newExCategory">Catégorie</label><select class="field" id="newExCategory" name="category"><option>Salle</option><option>Street workout</option></select></div><div><label class="form-label" for="newExMuscle">Muscle principal</label><select class="field" id="newExMuscle" name="muscle">${MUSCLES.map((muscle) => `<option>${esc(muscle)}</option>`).join('')}</select></div></div><label class="form-label" for="newExSecondary">Muscles secondaires (facultatif)</label><input class="field" id="newExSecondary" name="secondary" placeholder="Ex. Biceps, Avant-bras"><label class="form-label" for="newExEquipment">Matériel (facultatif)</label><input class="field" id="newExEquipment" name="equipment" placeholder="Ex. Barre de traction"><label class="form-label" for="newExType">Objectif (facultatif)</label><select class="field" id="newExType" name="type"><option>Force</option><option>Hypertrophie</option><option>Endurance</option><option>Explosivité</option><option>Gainage</option></select><button class="btn btn-primary btn-full" style="margin-top:16px" type="submit">Enregistrer l'exercice</button></form>`;
   openModal('Ajouter un exercice', body);
 }
 function openSettings() {
-  const body = `<div class="settings-list"><button class="settings-row" data-action="export-data"><span><strong>Exporter mes données</strong><small>Télécharger une sauvegarde JSON.</small></span><span>↓</span></button><button class="settings-row" data-action="import-data"><span><strong>Importer une sauvegarde</strong><small>Restaurer un fichier JSON IRONLOG.</small></span><span>↑</span></button><div class="settings-row"><span><strong>Stockage</strong><small>Enregistré localement sur cet appareil.</small></span><span class="pill">LOCAL</span></div><button class="settings-row" data-action="reset-data"><span><strong style="color:#ff858b">Effacer mes données</strong><small>Supprimer séances et exercices personnalisés.</small></span><span>×</span></button></div><p class="muted" style="font-size:10px;margin:13px 0 0">L'application ne possède pas encore de compte ni de synchronisation entre appareils. Ne supprime pas les données du navigateur sans avoir exporté une sauvegarde.</p>`;
+  const body = `<div class="settings-list"><button class="settings-row" data-action="export-data"><span><strong>Exporter mes données</strong><small>Télécharger une sauvegarde JSON.</small></span><span>↓</span></button><button class="settings-row" data-action="import-data"><span><strong>Importer une sauvegarde</strong><small>Restaurer un fichier JSON IRONLOG.</small></span><span>↑</span></button><div class="settings-row"><span><strong>Stockage local</strong><small>Les données restent sur cet appareil pour le moment.</small></span><span class="pill">LOCAL</span></div><button class="settings-row" data-action="reset-data"><span><strong style="color:#ff858b">Effacer mes données</strong><small>Supprimer séances et exercices personnalisés.</small></span><span>×</span></button></div><p class="muted" style="font-size:10px;margin:13px 0 0">L'application ne possède pas encore de compte ni de synchronisation entre appareils. Ne supprime pas les données du navigateur sans avoir exporté une sauvegarde.</p>`;
   openModal('Paramètres', body);
 }
 function exportData() {
@@ -995,6 +1052,8 @@ document.addEventListener('click', (event) => {
   else if (action === 'exercise-filter') { exerciseFilter = control.dataset.filter; render(); }
   else if (action === 'exercise-detail') { openExerciseDetail(id); }
   else if (action === 'session-detail') { openSessionDetail(id); }
+  else if (action === 'edit-session') { editSession(id); }
+  else if (action === 'validate-session') { validateSession(id); }
   else if (action === 'add-exercise') { openAddExercise(); }
   else if (action === 'close-modal') { closeModal(); }
   else if (action === 'backdrop-close' && event.target === control) { closeModal(); }
@@ -1007,7 +1066,7 @@ document.addEventListener('click', (event) => {
   else if (action === 'add-set') { readDraftFromDOM(); const i = Number(control.dataset.exerciseIndex); draft.exercises[i]?.sets.push({ weight: draft.exercises[i]?.sets.at(-1)?.weight ?? '0', reps: '' }); renderBuilder(); }
   else if (action === 'remove-set') { readDraftFromDOM(); const i = Number(control.dataset.exerciseIndex); const j = Number(control.dataset.setIndex); if (draft.exercises[i]?.sets.length > 1) draft.exercises[i].sets.splice(j,1); renderBuilder(); }
   else if (action === 'remove-exercise') { readDraftFromDOM(); draft.exercises.splice(Number(control.dataset.exerciseIndex),1); renderBuilder(); }
-  else if (action === 'cancel-builder') { if (confirm('Abandonner cette séance en cours ?')) { draft = null; setView('seances'); } }
+  else if (action === 'cancel-builder') { if (confirm('Abandonner cette séance en cours ?')) { draft = null; editingSessionId = null; setView('seances'); } }
   else if (action === 'save-session') { saveSession(); }
   else if (action === 'use-exercise') {
     const exercise = allExercises().find((item) => item.id === id); closeModal();

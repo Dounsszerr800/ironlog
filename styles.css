@@ -213,3 +213,27 @@ textarea.field { min-height: 76px; resize: vertical; }
 /* Muscle workload scale: light orange = some work, dark orange = well worked. */
 .legend-dot.moderate { background: #ffad42; }
 .legend-dot.high { background: #c65a12; }
+
+/* IRONLOG V18 — radar, progression mensuelle et logo */
+.brand-mark{display:grid;place-items:center;background:linear-gradient(145deg,#8d1722,#4e0d14);border:1px solid #bd3944;box-shadow:0 5px 16px #0008}
+.brand-mark svg{width:26px;height:26px;fill:#fff}
+.radar-wrap{display:flex;flex-direction:column;align-items:center;width:100%;padding:2px 0 0}
+.radar-wrap svg{display:block;width:100%;max-width:390px;overflow:visible}
+.radar-grid{fill:none;stroke:#ffffff17;stroke-width:1}
+.radar-axis{stroke:#ffffff18;stroke-width:1}
+.radar-area{fill:#e45a25;fill-opacity:.24;stroke:#f07835;stroke-width:2;stroke-linejoin:round}
+.radar-dot{fill:#ff9b50;stroke:#171719;stroke-width:1.5}
+.radar-label{fill:#c9c9cc;font-size:9px;font-weight:600}
+.radar-legend{display:flex;gap:15px;justify-content:center;color:var(--muted);font-size:9px;margin-top:-3px}
+.radar-legend span{display:flex;align-items:center;gap:5px}
+.radar-legend i{width:7px;height:7px;border-radius:50%;display:inline-block}
+.legend-rest{background:#174b2d}.legend-work{background:#e87531}
+.radar-compact svg{max-width:340px}
+.monthly-chart{height:170px;display:flex;align-items:flex-end;justify-content:space-around;gap:10px;padding:12px 4px 0}
+.month-column{height:100%;flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:6px;min-width:0}
+.month-column strong{font-size:10px;color:var(--text)}
+.month-bar-track{height:112px;width:min(30px,70%);display:flex;align-items:flex-end;background:#ffffff09;border-radius:7px 7px 3px 3px;overflow:hidden}
+.month-bar-track i{display:block;width:100%;min-height:4px;background:linear-gradient(0deg,#8b1722,#ef7837);border-radius:6px 6px 2px 2px}
+.month-column small{font-size:10px;color:var(--muted);text-transform:capitalize}
+.chart-note{font-size:9px;margin:10px 0 0}
+.modal-actions{flex-wrap:wrap}.modal-actions .btn{flex:1 1 105px}
