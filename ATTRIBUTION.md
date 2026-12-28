@@ -29,3 +29,6 @@ Les maillages anatomiques d’origine restent attribués à leur auteur et soumi
 
 ## IRONLOG V32
 Le modèle féminin est une adaptation géométrique stylisée à l'exécution du modèle Écorché, CC BY-SA 4.0 (https://creativecommons.org/licenses/by-sa/4.0/). Les maillages et métadonnées anatomiques source sont conservés. Les modifications de géométrie sont définies dans female-model.js et l'anatomie adaptée est distribuée sous CC BY-SA 4.0. Ce n'est pas un modèle féminin médicalement validé.
+
+## IRONLOG V33
+Adaptation des normales originales à la déformation en précision flottante, sous la même licence CC BY-SA 4.0.

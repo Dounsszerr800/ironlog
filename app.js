@@ -1,6 +1,6 @@
-import { adaptFemaleModel } from './female-model.js?v=32';
+import { adaptFemaleModel } from './female-model.js?v=33';
 import { initIronSelects } from './select-ui.js?v=28';
-import { createCloudSync } from './cloud.js?v=32';
+import { createCloudSync } from './cloud.js?v=33';
 import { createSpotifyPanel } from './spotify.js?v=24';
 
 const STORAGE_KEY = 'ironlog-data-v1';
