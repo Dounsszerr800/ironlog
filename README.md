@@ -1,14 +1,14 @@
-# IRONLOG V37 — Cartes musculaires en 3D
+# IRONLOG V38 — Cartes musculaires en 3D
 
 ## Publication GitHub Pages
 
 Décompresser l'archive et transférer son contenu à la racine du dépôt. Remplacer les fichiers existants. Vérifier en particulier la présence de ink37.js, iron-M-v37.glb et iron-F-v37.glb à côté de index.html, app.js, bootstrap.js, styles.css et service-worker.js.
 
-Valider avec Commit changes et attendre la fin du déploiement. Rouvrir l'application ou actualiser la page. La mention IRONLOG · V37 apparaît en haut de la carte. Ne pas effacer les données du navigateur. Les anciens fichiers du modèle ne sont plus utilisés. Aucune opération sur Supabase n’est requise.
+Valider avec Commit changes et attendre la fin du déploiement. Rouvrir l'application ou actualiser la page. La mention IRONLOG · V38 apparaît en haut de la carte. Ne pas effacer les données du navigateur. Les anciens fichiers du modèle ne sont plus utilisés. Aucune opération sur Supabase n’est requise.
 
 ## Utilisation
 
-Dans les paramètres, choisir Homme ou Femme et ouvrir Muscles. Glisser pour tourner. Face + dos permet de basculer entre une seule silhouette et deux vues opposées et synchronisées. Ce mode est actif par défaut sur écran large. La flèche recentre le modèle.
+Dans les paramètres, choisir Homme ou Femme et ouvrir Muscles. Une seule silhouette apparaît sur tous les écrans. Glisser horizontalement pour tourner à 360°. La flèche recentre le modèle.
 
 Chaque groupe associe ses deux côtés à une seule sélection. Les 11 groupes sélectionnables restent les mêmes. Les fessiers suivent le volume enregistré sans ouvrir de fiche.
 

@@ -1,4 +1,4 @@
-# IRONLOG V37
+# IRONLOG V38
 
 Les fichiers iron-M-v37.glb et iron-F-v37.glb contiennent des mannequins sportifs 3D modélisés pour IRONLOG à partir de surfaces paramétriques et de la référence graphique fournie. Le fichier ink37.js assure le rendu des panneaux et des contours. Les deux fichiers GLB ont été comprimés avec gltfpack. Le visualiseur utilise Three.js et MeshoptDecoder. La version V37 ne charge plus le modèle externe Écorché.
 

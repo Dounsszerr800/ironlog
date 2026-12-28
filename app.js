@@ -1,6 +1,6 @@
 import { inkPanel, inkShell } from './ink37.js';
 import { initIronSelects } from './select-ui.js?v=28';
-import { createCloudSync } from './cloud.js?v=37';
+import { createCloudSync } from './cloud.js?v=38';
 import { createSpotifyPanel } from './spotify.js?v=24';
 
 const STORAGE_KEY = 'ironlog-data-v1';
@@ -168,7 +168,6 @@ let muscleViewerCleanup = null;
 let currentWeekMuscleStats = {};
 let muscleViewerStatus = {};
 let muscleViewerRefresh = null;
-let pairedView = window.matchMedia('(min-width: 600px)').matches;
 
 
 const app = document.getElementById('app');
@@ -702,9 +701,9 @@ function renderMuscles() {
   return `<h1>Carte musculaire</h1><p class="page-subtitle">Séances validées cette semaine.</p>
     <div class="stats-grid muscle-summary-grid"><div class="stat-card"><div class="stat-label">Groupes sollicités</div><div class="stat-value">${worked}</div><div class="stat-foot">Cette semaine</div></div><div class="stat-card"><div class="stat-label">Groupes cliquables</div><div class="stat-value">${MUSCLE_VIEW_GROUPS.length}</div><div class="stat-foot">Sur le modèle 3D</div></div></div>
     <div class="muscle-legend"><span><i class="legend-dot rest"></i>Repos</span><span><i class="legend-dot light"></i>Léger</span><span><i class="legend-dot moderate"></i>Modéré</span><span><i class="legend-dot high"></i>Élevé</span></div>
-    <section class="muscle-model-card ink-card" data-double="${pairedView}">
-      <div class="muscle-model-head"><div><strong>${db.anatomyPreference?.model==='female'?'Femme':'Homme'} · 3D</strong><small>IRONLOG · V37</small></div>
-        <div class="ink-controls"><button type="button" class="muscle-reset" id="musclePair" aria-pressed="${pairedView}">Face + dos</button><button class="muscle-reset" id="muscleReset" type="button" aria-label="Recentrer la vue" title="Recentrer">↺</button></div>
+    <section class="muscle-model-card ink-card">
+      <div class="muscle-model-head"><div><strong>${db.anatomyPreference?.model==='female'?'Femme':'Homme'} · 3D</strong><small>IRONLOG · V38</small></div>
+        <div class="ink-controls"><button class="muscle-reset" id="muscleReset" type="button" aria-label="Recentrer la vue" title="Recentrer">↺</button></div>
       </div>
       <div id="muscleViewer" class="muscle-viewer" aria-label="Carte musculaire interactive à 360 degrés"><div class="muscle-viewer-loading">Chargement du modèle…</div></div>
       <div class="muscle-viewer-foot"><span id="muscleOrientation"></span><span>Glisse pour tourner · Touche un muscle</span></div>
@@ -741,7 +740,6 @@ function mountMuscleViewer(THREE,GLTFLoader,MeshoptDecoder) {
   const muscleMeshes = [];
   const anatomyMeshes = [];
   const ownedMaterials = [];
-  const pairButton = document.getElementById('musclePair');
   const shell = inkShell(THREE);
   ownedMaterials.push(shell);
   let dragging = false;
@@ -788,7 +786,7 @@ function mountMuscleViewer(THREE,GLTFLoader,MeshoptDecoder) {
     if (!label || !body) return;
     const angle = ((body.rotation.y % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2);
     const facing = Math.cos(angle);
-    label.textContent = pairedView ? (facing > .72 ? 'FACE · DOS' : facing < -.72 ? 'DOS · FACE' : 'PROFILS') :
+    label.textContent =
       (facing > .72 ? 'FACE' : facing < -.72 ? 'DOS' : 'PROFIL');
   }
 
@@ -808,17 +806,12 @@ function mountMuscleViewer(THREE,GLTFLoader,MeshoptDecoder) {
     const rect = renderer.domElement.getBoundingClientRect();
     if (!rect.width || !rect.height) return;
     const fraction = (event.clientX - rect.left) / rect.width;
-    const second = pairedView && fraction >= .5;
-    pointer.x = (pairedView ? 2 * fraction - Number(second) : fraction) * 2 - 1;
+    pointer.x = fraction * 2 - 1;
     pointer.y = 1 - 2 * (event.clientY - rect.top) / rect.height;
-    const yaw = body.rotation.y;
-    if (second) body.rotation.y += Math.PI;
     body.updateMatrixWorld(true);
     camera.updateMatrixWorld(true);
     raycaster.setFromCamera(pointer,camera);
     const hit = raycaster.intersectObjects(anatomyMeshes, false)[0];
-    body.rotation.y = yaw;
-    body.updateMatrixWorld(true);
     if (hit?.object.userData.ironlogSelectable && hit.object.userData.ironlogMuscleKey) {
       updateMuscleDetail(hit.object.userData.ironlogMuscle || null, hit.object.userData.ironlogMuscleKey);
     } else if (hit) {
@@ -841,7 +834,7 @@ function mountMuscleViewer(THREE,GLTFLoader,MeshoptDecoder) {
     const dx = event.clientX - lastX;
     const dy = event.clientY - lastY;
     if (Math.abs(event.clientX - startX) + Math.abs(event.clientY - startY) > 5) moved = true;
-    body.rotation.y += dx * (pairedView ? .014 : .009);
+    body.rotation.y += dx * .009;
     body.rotation.x = Math.max(-0.2, Math.min(0.2, body.rotation.x + dy * 0.003));
     velocityY = dx * 0.0008;
     velocityX = dy * 0.00022;
@@ -887,20 +880,12 @@ function mountMuscleViewer(THREE,GLTFLoader,MeshoptDecoder) {
     requestDraw();
   };
   reset?.addEventListener('click', onReset);
-  function togglePair(){
-    pairedView = !pairedView;
-    mount.closest('.ink-card').dataset.double = String(pairedView);
-    pairButton.setAttribute('aria-pressed',String(pairedView));
-    onReset();
-    resize();
-  }
-  pairButton.addEventListener('click',togglePair);
 
   function resize() {
     if (!renderer) return;
     const width = Math.max(1, mount.clientWidth);
     const height = Math.max(1, mount.clientHeight);
-    camera.aspect = width / (pairedView ? 2 : 1) / height;
+    camera.aspect = width / height;
     camera.fov = 2 * Math.atan(Math.tan(33 * Math.PI / 360) * Math.max(1,.486/camera.aspect)) * 180/Math.PI;
     camera.updateProjectionMatrix();
     renderer.setSize(width, height, false);
@@ -927,20 +912,7 @@ function mountMuscleViewer(THREE,GLTFLoader,MeshoptDecoder) {
       if (Math.abs(velocityX) < 0.00001) velocityX = 0;
     }
     updateOrientation();
-    const width=mount.clientWidth, height=mount.clientHeight;
-    const yaw=body.rotation.y;
-    const panels=pairedView ? 2 : 1;
-    renderer.autoClear=false;
-    renderer.clear();
-    for(let i=0;i<panels;i++){
-      renderer.setViewport(i*width/panels, 0, width/panels, height);
-      renderer.setScissor(i*width/panels, 0, width/panels, height);
-      renderer.setScissorTest(true);
-      body.rotation.y = yaw + i*Math.PI;
-      renderer.render(scene,camera);
-    }
-    renderer.setScissorTest(false);
-    body.rotation.y = yaw;
+    renderer.render(scene, camera);
     if (!dragging && (velocityX || velocityY)) requestDraw();
   }
 
@@ -1025,7 +997,6 @@ function mountMuscleViewer(THREE,GLTFLoader,MeshoptDecoder) {
     groupButtons.forEach((button) => button.removeEventListener('click', onGroupClick));
     reset?.removeEventListener('click', onReset);
     for (const mesh of anatomyMeshes) mesh.geometry?.dispose();
-    pairButton.removeEventListener('click',togglePair);
     ownedMaterials.forEach((material) => material?.dispose?.());
     renderer?.dispose();
   };
