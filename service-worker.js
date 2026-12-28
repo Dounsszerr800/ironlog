@@ -1,5 +1,5 @@
-const CACHE_NAME = 'ironlog-shell-v19-cloud';
-const APP_FILES = ['./', './index.html', './styles.css', './styles.css?v=19', './app.js', './app.js?v=19', './cloud.js?v=19', './manifest.json', './icon.svg', './icon-192.png', './icon-512.png', './apple-touch-icon.png', './ATTRIBUTION.md'];
+const CACHE_NAME = 'ironlog-shell-v20-interface-radar';
+const APP_FILES = ['./', './index.html', './styles.css', './styles.css?v=20', './app.js', './app.js?v=20', './cloud.js?v=20', './manifest.json', './icon.svg', './icon-192.png', './icon-512.png', './apple-touch-icon.png', './ATTRIBUTION.md'];
 
 self.addEventListener('install', event => {
   event.waitUntil(caches.open(CACHE_NAME).then(cache => cache.addAll(APP_FILES)).then(() => self.skipWaiting()));

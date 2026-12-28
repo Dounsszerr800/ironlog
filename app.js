@@ -1,7 +1,4 @@
-import * as THREE from 'three';
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
-import { createCloudSync } from './cloud.js?v=19';
+import { createCloudSync } from './cloud.js?v=20';
 
 const STORAGE_KEY = 'ironlog-data-v1';
 const MUSCLES = ['Pectoraux', 'Deltoïdes', 'Coiffe des rotateurs', 'Trapèzes', 'Grands dorsaux', 'Rhomboïdes', 'Grand rond', 'Dentelé antérieur', 'Biceps', 'Triceps', 'Avant-bras', 'Mains', 'Abdominaux', 'Obliques', 'Lombaires', 'Érecteurs du rachis', 'Fessiers', 'Quadriceps', 'Adducteurs', 'Ischio-jambiers', 'Mollets', 'Tibial antérieur', 'Fibulaires', 'Pieds'];
@@ -79,6 +76,11 @@ let db = loadDB();
 let currentView = 'accueil';
 let exerciseQuery = '';
 let exerciseFilter = 'Tous';
+let sessionFilter = 'all';
+let sessionWeekOffset = 0;
+let recordMonthOffset = 0;
+let recordExerciseId = '';
+let anatomyImports = null;
 let draft = null;
 let editingSessionId = null;
 let toastTimer = null;
@@ -136,6 +138,27 @@ function isThisWeek(iso) {
 function isValidatedSession(session) { return session.completed === true || session.completed === undefined; }
 function getValidatedSessions() { return db.sessions.filter(isValidatedSession); }
 function getWeekSessions() { return getValidatedSessions().filter((session) => isThisWeek(session.date)); }
+function periodWeek(offset = 0) {
+  const start = weekStart();
+  start.setDate(start.getDate() + 7 * offset);
+  const end = new Date(start); end.setDate(end.getDate() + 7);
+  const last = new Date(end); last.setDate(last.getDate()-1);
+  const label = start.toLocaleDateString('fr-FR',{day:'numeric',month:'short'}) + ' – ' + last.toLocaleDateString('fr-FR',{day:'numeric',month:'short',year:'numeric'});
+  return {start,end,label,sessions:getValidatedSessions().filter(session => dateObj(session.date)>=start && dateObj(session.date)<end)};
+}
+function periodMonth(offset = 0) {
+  const now = new Date();
+  const start = new Date(now.getFullYear(),now.getMonth()+offset,1);
+  const end = new Date(start.getFullYear(),start.getMonth()+1,1);
+  const days = new Date(start.getFullYear(), start.getMonth()+1, 0).getDate();
+  const label = start.toLocaleDateString('fr-FR',{month:'long',year:'numeric'});
+  return {start,end,days,label,sessions:getValidatedSessions().filter(session=>dateObj(session.date)>=start && dateObj(session.date)<end)};
+}
+function periodControl(period,label,offset) {
+  return `<div class="period-control"><button class="period-button" type="button" data-action="${period}-prev" aria-label="Période précédente">‹</button><span>${esc(label)}</span><button class="period-button" type="button" data-action="${period}-next" aria-label="Période suivante" ${offset>=0?'disabled':''}>›</button></div>`;
+}
+const numFR = (n) => Number(n).toLocaleString('fr-FR',{maximumFractionDigits:1});
+
 function sessionSetCount(session) { return session.exercises.reduce((total, item) => total + item.sets.length, 0); }
 function sessionVolume(session) {
   return session.exercises.reduce((total, item) => total + item.sets.reduce((sum, set) => sum + (Number(set.weight) || 0) * (Number(set.reps) || 0), 0), 0);
@@ -213,10 +236,11 @@ function emptyState(icon, title, copy, buttonText, action) {
 }
 function sessionCard(session) {
   const exCount = session.exercises.length;
+  const valid = isValidatedSession(session);
   return `<button class="session-card" data-action="session-detail" data-id="${esc(session.id)}" style="width:100%;text-align:left;color:inherit">
     <span class="session-date"><strong>${dateObj(session.date).getDate()}</strong><span>${dateObj(session.date).toLocaleDateString('fr-FR',{month:'short'})}</span></span>
-    <span class="session-info"><h3>${esc(session.name)}</h3><p>${esc(session.category)} · ${exCount} exercice${exCount>1?'s':''} · ${sessionSetCount(session)} séries · ${isValidatedSession(session) ? 'validée' : 'brouillon'}</p></span>
-    <span class="session-arrow">›</span>
+    <span class="session-info"><h3>${esc(session.name)}</h3><p>${esc(session.category)} · ${exCount} exercice${exCount>1?'s':''} · ${sessionSetCount(session)} séries</p><span class="session-state ${valid?'is-valid':'is-draft'}"><i></i>${valid?'Validée':'Brouillon'}</span></span>
+    <span class="session-arrow" aria-hidden="true">›</span>
   </button>`;
 }
 function muscleBars(stats) {
@@ -226,16 +250,33 @@ function muscleBars(stats) {
   return `<div class="muscle-list">${entries.slice(0, 7).map(([name, value]) => `<div class="muscle-row"><span class="muscle-name">${esc(name)}</span><div class="progress-track"><div class="progress-fill" style="width:${Math.max(4, value / max * 100)}%"></div></div><span class="muscle-count">${Number.isInteger(value) ? value : value.toFixed(1)}</span></div>`).join('')}</div>`;
 }
 function muscleRadar(stats, compact = false) {
-  const groups = MUSCLE_VIEW_GROUPS;
-  const values = groups.map((group) => group.sources.reduce((sum, source) => sum + (stats[source] || 0), 0));
-  const max = Math.max(4, ...values);
-  const cx = 160, cy = 142, radius = compact ? 91 : 104;
-  const point = (index, scale) => { const angle = -Math.PI / 2 + index * Math.PI * 2 / groups.length; return [cx + Math.cos(angle) * radius * scale, cy + Math.sin(angle) * radius * scale]; };
-  const polygon = values.map((value, i) => point(i, Math.max(.035, value / max)).map((v) => v.toFixed(1)).join(',')).join(' ');
-  const rings = [.25,.5,.75,1].map((scale) => `<polygon class="radar-grid" points="${groups.map((_,i)=>point(i,scale).map(v=>v.toFixed(1)).join(',')).join(' ')}"/>`).join('');
-  const axes = groups.map((group,i) => { const [x,y]=point(i,1.17); const anchor=x<cx-8?'end':x>cx+8?'start':'middle'; return `<line class="radar-axis" x1="${cx}" y1="${cy}" x2="${point(i,1)[0]}" y2="${point(i,1)[1]}"/><text class="radar-label" x="${x}" y="${y}" text-anchor="${anchor}">${esc(group.label==='Abdominaux'?'Abdos':group.label)}</text>`; }).join('');
-  const dots = values.map((value,i)=>{const [x,y]=point(i,Math.max(.035,value/max));return `<circle class="radar-dot" cx="${x}" cy="${y}" r="3"/>`;}).join('');
-  return `<div class="radar-wrap ${compact?'radar-compact':''}"><svg viewBox="0 0 320 284" role="img" aria-label="Radar des onze groupes musculaires travaillés cette semaine">${rings}${axes}<polygon class="radar-area" points="${polygon}"/>${dots}</svg><div class="radar-legend"><span><i class="legend-rest"></i>Repos</span><span><i class="legend-work"></i>Travail effectué</span></div></div>`;
+  const order = ['Pectoraux','Épaules','Triceps','Biceps','Avant-bras','Abdos','Quadriceps','Ischio-jambiers','Mollets','Grands dorsaux','Trapèzes'];
+  const aliases = {'Pectoraux':'Pecs','Grands dorsaux':'Dorsaux','Ischio-jambiers':'Ischios','Abdos':'Abdos'};
+  const groups = order.map(key => MUSCLE_VIEW_GROUP_BY_KEY.get(key));
+  const values = groups.map(group => group.sources.reduce((sum, source) => sum + (stats[source] || 0), 0));
+  const max = Math.max(4, Math.ceil(Math.max(0,...values)/4)*4);
+  const cx = 170, cy = 148, radius = 89;
+  const point = (index, scale) => {
+    const angle = -Math.PI / 2 + index * Math.PI * 2 / groups.length;
+    return [cx+Math.cos(angle)*radius*scale,cy+Math.sin(angle)*radius*scale];
+  };
+  const path = (scale) => groups.map((_,i)=>point(i,scale).map(v=>v.toFixed(1)).join(',')).join(' ');
+  const polygon = values.map((value,i)=>point(i,value/max).map(v=>v.toFixed(1)).join(',')).join(' ');
+  const rings = [.25,.5,.75,1].map(scale=>`<polygon class="radar-grid" points="${path(scale)}"/>`).join('');
+  const axes = groups.map((group,i)=>{
+    const [x,y]=point(i,1.34);
+    const [ax,ay]=point(i,1);
+    const value=values[i];
+    return `<line class="radar-axis" x1="${cx}" y1="${cy}" x2="${ax}" y2="${ay}"/><text class="radar-label" x="${x}" y="${y-1}" text-anchor="middle">${esc(aliases[group.key]||group.label)}</text><text class="radar-number ${value>0?'has-value':''}" x="${x}" y="${y+13}" text-anchor="middle">${numFR(value)}</text>`;
+  }).join('');
+  const dots = values.map((value,i)=>{
+    if (!value) return '';
+    const [x,y]=point(i,value/max);
+    return `<circle class="radar-dot" cx="${x}" cy="${y}" r="3.1"/>`;
+  }).join('');
+  const any = values.some(v=>v>0);
+  const description = groups.map((group,i)=>group.label+': '+numFR(values[i])).join(', ');
+  return `<div class="radar-wrap ${compact?'radar-compact':''}"><svg viewBox="0 0 340 299" role="img" aria-label="${esc('Séries équivalentes. '+description)}">${rings}${axes}${any?`<polygon class="radar-area" points="${polygon}"/>${dots}`:'<circle cx="170" cy="148" r="3" fill="#6c6d75"/>'}</svg><div class="radar-footer"><span><i></i> Séries équivalentes</span><span>Échelle 0–${max}</span></div><p class="chart-note">Principales × 1 · secondaires × 0,5 · séances validées uniquement.</p>${any?'':'<p class="radar-empty">Aucune série enregistrée pour cette semaine.</p>'}</div>`;
 }
 function monthlyRecordsChart() {
   const validated = [...getValidatedSessions()].sort((a,b)=>a.date.localeCompare(b.date));
@@ -257,36 +298,41 @@ function monthlyRecordsChart() {
   const entries = [...byMonth.entries()].sort((a,b)=>a[0].localeCompare(b[0])).slice(-6);
   if (!entries.length) return '<p class="muted">Aucun nouveau record enregistré sur cette période.</p>';
   const max = Math.max(1,...entries.map(([,v])=>v));
-  return `<div class="monthly-chart">${entries.map(([month,value])=>`<div class="month-column"><strong>${value}</strong><div class="month-bar-track"><i style="height:${Math.max(5,value/max*100)}%"></i></div><small>${new Date(`${month}-15T12:00:00`).toLocaleDateString('fr-FR',{month:'short'})}</small></div>`).join('')}</div><p class="muted chart-note">Nouveaux records personnels établis par mois, séances validées uniquement.</p>`;
+  return `<div class="monthly-chart">${entries.map(([month,value])=>`<div class="month-column"><strong>${value}</strong><div class="month-bar-track"><i style="height:${Math.max(5,value/max*100)}%"></i></div><small>${new Date(`${month}-15T12:00:00`).toLocaleDateString('fr-FR',{month:'short'})}</small></div>`).join('')}</div><p class="muted chart-note">Séries établissant ou améliorant un record, par mois. Séances validées uniquement.</p>`;
+}
+function statCard(label,value,detail) {
+  return `<div class="stat-card"><div class="stat-label">${label}</div><div class="stat-value">${value}</div><div class="stat-foot">${detail}</div></div>`;
 }
 function renderHome() {
-  const week = getWeekSessions();
-  const sets = week.reduce((sum, session) => sum + sessionSetCount(session), 0);
+  const period = periodWeek();
+  const week = period.sessions;
+  const sets = week.reduce((sum,session)=>sum+sessionSetCount(session),0);
   const records = allRecords().length;
-  const latest = [...getValidatedSessions()].sort((a, b) => b.date.localeCompare(a.date)).slice(0, 3);
-  const stats = effectiveMuscleStats(week);
-  return `<div class="eyebrow">TON CARNET D'ENTRAÎNEMENT</div>
-    <h1>On passe<br>au travail.</h1>
-    <p class="page-subtitle">Salle et street workout, tout au même endroit.</p>
-    <section class="hero-card"><div class="eyebrow">IRONLOG · PERSONNEL</div><h2>Chaque série compte.<br>Chaque progrès reste.</h2><p>Enregistre tes séances, suis tes records et garde un œil sur ta semaine.</p><div class="hero-actions"><button class="btn btn-primary" data-action="new-session">＋ Nouvelle séance</button><button class="btn btn-secondary" data-action="nav-exercises">Voir les exercices</button></div></section>
-    <div class="stats-grid">
-      <div class="stat-card"><div class="stat-label">Séances · semaine</div><div class="stat-value">${week.length}</div><div class="stat-foot">Depuis lundi</div></div>
-      <div class="stat-card"><div class="stat-label">Séries · semaine</div><div class="stat-value">${sets}</div><div class="stat-foot">Séries enregistrées</div></div>
-      <div class="stat-card"><div class="stat-label">Records suivis</div><div class="stat-value">${records}</div><div class="stat-foot">Exercices avec résultat</div></div>
-      <div class="stat-card"><div class="stat-label">Séances au total</div><div class="stat-value">${getValidatedSessions().length}</div><div class="stat-foot">Séances validées</div></div>
-    </div>
-    <div class="section-head"><h2>Muscles cette semaine</h2><button class="section-link" data-action="nav-muscles">Détails →</button></div>
-    <div class="card">${muscleRadar(stats,true)}<p class="muted" style="font-size:9px;margin:4px 0 0">Séries principales : 1 · muscles secondaires : 0,5. Séances validées uniquement.</p></div>
-    <div class="section-head"><h2>Dernières séances</h2><button class="section-link" data-action="nav-history">Tout voir →</button></div>
-    ${latest.length ? latest.map(sessionCard).join('') : emptyState('▤', 'Aucune séance pour le moment', 'Enregistre ta première séance pour commencer ton historique.', 'Créer ma première séance', 'new-session')}
-    <div class="notice" style="margin-top:17px">Tes données sont enregistrées sur cet appareil. Connecte ton compte dans les paramètres pour les synchroniser avec tes autres appareils.</div>`;
+  const latest = [...db.sessions].sort((a,b)=>b.date.localeCompare(a.date)||String(b.updatedAt||'').localeCompare(String(a.updatedAt||''))).slice(0,3);
+  const drafts = db.sessions.filter(x=>!isValidatedSession(x)).length;
+  return `<div class="dashboard-title"><div><p class="date-line">${new Date().toLocaleDateString('fr-FR',{weekday:'long',day:'numeric',month:'long'})}</p><h1>Accueil</h1></div></div>
+    <section class="week-panel"><div class="week-panel-head"><div><h2>Cette semaine</h2><p>${esc(period.label)}</p></div><span class="week-number">${week.length}<small>séance${week.length!==1?'s':''}</small></span></div><div class="week-actions"><button class="btn btn-secondary btn-full" data-action="new-session">Nouvelle séance <span aria-hidden="true">＋</span></button><button class="btn btn-quiet btn-full" data-action="nav-history">Mon historique <span aria-hidden="true">›</span></button></div>${drafts?`<button class="draft-link" data-action="nav-drafts"><span><i></i>${drafts} séance${drafts>1?'s':''} en brouillon</span><span>Voir ›</span></button>`:''}</section>
+    <div class="stats-grid dashboard-stats">${statCard('Séries',sets,'Cette semaine')}${statCard('Exercices suivis',records,'Records enregistrés')}${statCard('Séances validées',getValidatedSessions().length,'Depuis le début')}${statCard('Brouillons',drafts,'Non comptabilisés')}</div>
+    <div class="section-head"><h2>Muscles cette semaine</h2><button class="section-link" data-action="nav-muscles">Vue 3D ›</button></div>
+    <div class="card radar-card">${muscleRadar(effectiveMuscleStats(week),true)}</div>
+    <div class="section-head"><h2>Dernières séances</h2><button class="section-link" data-action="nav-history">Tout voir ›</button></div>
+    ${latest.length?latest.map(sessionCard).join(''):emptyState('▤','Aucune séance enregistrée','Ton historique apparaîtra ici.','Créer une séance','new-session')}`;
 }
 function renderSessions() {
-  const sorted = [...db.sessions].sort((a, b) => b.date.localeCompare(a.date));
-  return `<div class="eyebrow">ENTRAÎNEMENT</div><div class="page-title-row"><div><h1>Mes séances</h1><p class="page-subtitle">Crée et retrouve tes entraînements.</p></div><button class="btn btn-primary btn-small" data-action="new-session">＋ Ajouter</button></div>
-    <div class="stats-grid"><div class="stat-card"><div class="stat-label">Cette semaine</div><div class="stat-value">${totalWorkoutsThisWeek()}</div><div class="stat-foot">Séances</div></div><div class="stat-card"><div class="stat-label">Au total</div><div class="stat-value">${getValidatedSessions().length}</div><div class="stat-foot">Séances validées</div></div></div>
-    <div class="section-head"><h2>Historique</h2><span class="muted" style="font-size:10px">${sorted.length} séance${sorted.length>1?'s':''}</span></div>
-    ${sorted.length ? sorted.map(sessionCard).join('') : emptyState('▤', 'Ton historique est vide', 'Tes séances enregistrées apparaîtront ici.', 'Créer une séance', 'new-session')}`;
+  const sorted = [...db.sessions].sort((a,b)=>b.date.localeCompare(a.date)||String(b.updatedAt||'').localeCompare(String(a.updatedAt||'')));
+  const visible = sorted.filter(item=>sessionFilter==='all'||(sessionFilter==='validated'?isValidatedSession(item):!isValidatedSession(item)));
+  const period = periodWeek(sessionWeekOffset);
+  const sets = period.sessions.reduce((sum,session)=>sum+sessionSetCount(session),0);
+  const drafts = sorted.filter(item=>!isValidatedSession(item)).length;
+  const filters = [['all','Toutes',sorted.length],['validated','Validées',sorted.length-drafts],['draft','Brouillons',drafts]];
+  return `<div class="page-title-row dashboard-title"><div><h1>Mes séances</h1><p class="page-subtitle">Historique et répartition musculaire.</p></div><button class="btn btn-primary" data-action="new-session"><span class="add-symbol">+</span> Séance</button></div>
+    <div class="card radar-card sessions-radar"><div class="section-head radar-heading"><h2>Répartition musculaire</h2></div>${periodControl('week',period.label,sessionWeekOffset)}
+      <div class="period-stats"><div><strong>${period.sessions.length}</strong><span>Séances validées</span></div><div><strong>${sets}</strong><span>Séries enregistrées</span></div></div>
+      ${muscleRadar(effectiveMuscleStats(period.sessions))}
+    </div>
+    <div class="section-head"><h2>Historique</h2><span class="muted list-count">${visible.length} séance${visible.length!==1?'s':''}</span></div>
+    <div class="session-filters" role="group" aria-label="Filtrer les séances">${filters.map(([key,label,count])=>`<button class="filter-chip ${sessionFilter===key?'active':''}" data-action="session-filter" data-filter="${key}" aria-pressed="${sessionFilter===key}">${label}<span>${count}</span></button>`).join('')}</div>
+    ${visible.length?visible.map(sessionCard).join(''):emptyState('▤',sessionFilter==='draft'?'Aucun brouillon':sessionFilter==='validated'?'Aucune séance validée':'Aucune séance','Les séances enregistrées apparaîtront ici.',sessionFilter==='all'?'Créer une séance':null,'new-session')}`;
 }
 function renderExercisesList() {
   const host = document.getElementById('exerciseList');
@@ -303,20 +349,53 @@ function renderExercisesList() {
   }).join('') : emptyState('⌕', 'Aucun exercice trouvé', 'Essaie un autre mot-clé ou ajoute ton propre exercice.', 'Ajouter un exercice', 'add-exercise');
 }
 function renderExercises() {
-  return `<div class="eyebrow">BIBLIOTHÈQUE</div><div class="page-title-row"><div><h1>Exercices</h1><p class="page-subtitle">Tes mouvements de salle et de street.</p></div><button class="btn btn-primary btn-small" data-action="add-exercise">＋ Ajouter</button></div>
+  return `<div class="page-title-row dashboard-title"><div><h1>Exercices</h1><p class="page-subtitle">Tes mouvements de salle et de street.</p></div><button class="btn btn-primary btn-small" data-action="add-exercise">＋ Ajouter</button></div>
     <label class="search-box"><span>⌕</span><input id="exerciseSearch" type="search" placeholder="Rechercher un exercice ou un muscle…" value="${esc(exerciseQuery)}" autocomplete="off"></label>
     <div class="filter-row"><button class="filter-chip ${exerciseFilter==='Tous'?'active':''}" data-action="exercise-filter" data-filter="Tous">Tous</button><button class="filter-chip ${exerciseFilter==='Salle'?'active':''}" data-action="exercise-filter" data-filter="Salle">Salle</button><button class="filter-chip ${exerciseFilter==='Street workout'?'active':''}" data-action="exercise-filter" data-filter="Street workout">Street workout</button></div>
     <div class="section-head"><h2>Catalogue</h2><span class="muted" style="font-size:10px">${allExercises().length} mouvements</span></div><div id="exerciseList"></div>`;
 }
+function monthlyExerciseChart(id,period) {
+  const daily = new Map();
+  for (const session of period.sessions) {
+    for (const item of session.exercises.filter(x=>x.exerciseId===id)) {
+      if (!item.sets?.length) continue;
+      const best = {load:Math.max(...item.sets.map(set=>Number(set.weight)||0)),reps:Math.max(...item.sets.map(set=>Number(set.reps)||0))};
+      const day=dateObj(session.date).getDate();
+      const old=daily.get(day);
+      daily.set(day,old?{load:Math.max(old.load,best.load),reps:Math.max(old.reps,best.reps)}:best);
+    }
+  }
+  const points=[...daily.entries()].sort((a,b)=>a[0]-b[0]);
+  if(!points.length) return '<div class="chart-empty">Aucun résultat enregistré pour cet exercice ce mois-ci.</div>';
+  const useReps=points.every(([,p])=>p.load===0);
+  const unit=useReps?'reps':'kg';
+  const values=points.map(([day,p])=>({day,value:useReps?p.reps:p.load}));
+  const maxValue=Math.max(...values.map(p=>p.value));
+  const step=Math.max(useReps?1:.5,Math.ceil(maxValue/4*2)/2);
+  const max=step*4;
+  const left=34,right=325,top=13,bottom=151;
+  const x=day=>left+(day-1)/(period.days-1)*(right-left);
+  const y=value=>bottom-(value/max)*(bottom-top);
+  const grid=Array.from({length:5},(_,i)=>{const v=i*step;return `<line x1="${left}" y1="${y(v)}" x2="${right}" y2="${y(v)}" class="chart-grid"/><text x="${left-7}" y="${y(v)+4}" text-anchor="end" class="chart-label">${numFR(v)}</text>`;}).join('');
+  const days=[1,8,15,22,period.days];
+  const labels=days.map(day=>`<text class="chart-label" x="${x(day)}" y="169" text-anchor="middle">${day}</text>`).join('');
+  const line=values.map(p=>`${x(p.day)},${y(p.value)}`).join(' ');
+  const dots=values.map(p=>`<circle cx="${x(p.day)}" cy="${y(p.value)}" r="3.5" class="monthly-dot"><title>${p.day} : ${numFR(p.value)} ${unit}</title></circle>`).join('');
+  const description=values.map(p=>p.day+': '+numFR(p.value)+' '+unit).join(', ');
+  return `<div class="record-chart-summary"><div><span>Dernière valeur</span><strong>${numFR(values.at(-1).value)} <small>${unit}</small></strong></div><div><span>Meilleure valeur du mois</span><strong>${numFR(maxValue)} <small>${unit}</small></strong></div></div><svg class="monthly-linechart" viewBox="0 0 340 180" role="img" aria-label="${esc('Progression '+period.label+' : '+description)}">${grid}${labels}${values.length>1?`<polyline class="monthly-polyline" points="${line}"/>`:''}${dots}</svg><p class="chart-note">${useReps?'Répétitions maximales par jour.':'Charge externe maximale par jour (kg).'} Séances validées uniquement.</p>`;
+}
 function renderRecords() {
   const records = allRecords();
-  const top = records.slice(0, 6);
-  return `<div class="eyebrow">PERFORMANCES</div><h1>Mes records</h1><p class="page-subtitle">Tes meilleures séries enregistrées par exercice.</p>
-    <div class="card"><div class="section-head" style="margin:0 0 7px"><h2>Records personnels</h2><span class="pill">${records.length} suivis</span></div>
-    ${top.length ? top.map((record) => `<div class="record-row"><div><strong>${esc(record.name)}</strong><small>${esc(record.category)} · ${formatDate(record.date, {day:'numeric',month:'short',year:'numeric'})}</small></div><div class="record-value">${record.weight} kg <span style="color:var(--muted);font-size:10px">× ${record.reps}</span></div></div>`).join('') : `<p class="muted" style="font-size:12px">Tes records apparaîtront dès que tu auras enregistré des séries.</p>`}</div>
-    <div class="section-head"><h2>Progression mensuelle</h2></div><div class="card">${monthlyRecordsChart()}</div>
-     <div class="notice" style="margin-top:13px">Le record affiché est ta charge externe la plus élevée enregistrée, puis le plus grand nombre de répétitions à cette charge. Pour les exercices au poids du corps, indique le lest ajouté (0 kg si aucun lest).</div>
-    ${records.length > 6 ? `<div class="section-head"><h2>Tous les records</h2></div><div class="card">${records.slice(6).map((record) => `<div class="record-row"><div><strong>${esc(record.name)}</strong><small>${formatDate(record.date)}</small></div><div class="record-value">${record.weight} kg × ${record.reps}</div></div>`).join('')}</div>` : ''}`;
+  const options = [...records].sort((a,b)=>a.name.localeCompare(b.name,'fr'));
+  if (!options.some(r=>r.exerciseId===recordExerciseId)) recordExerciseId=options[0]?.exerciseId||'';
+  const period = periodMonth(recordMonthOffset);
+  return `<div class="dashboard-title"><div><h1>Mes records</h1><p class="page-subtitle">Historique de tes performances enregistrées.</p></div></div>
+    <section class="card record-chart-card"><div class="section-head radar-heading"><h2>Évolution mensuelle</h2></div>${periodControl('month',period.label,recordMonthOffset)}
+    ${options.length?`<label class="form-label" for="recordExercise">Exercice</label><select class="field" id="recordExercise">${options.map(r=>`<option value="${esc(r.exerciseId)}" ${r.exerciseId===recordExerciseId?'selected':''}>${esc(r.name)}</option>`).join('')}</select>${monthlyExerciseChart(recordExerciseId,period)}`:'<div class="chart-empty">Tes résultats apparaîtront après validation d’une séance.</div>'}</section>
+    <div class="section-head"><h2>Records personnels</h2><span class="muted list-count">${records.length} suivis</span></div><div class="card record-list">
+    ${records.length?records.map(record=>`<div class="record-row"><div><strong>${esc(record.name)}</strong><small>${esc(record.category)} · ${formatDate(record.date,{day:'numeric',month:'short',year:'numeric'})}</small></div><div class="record-value">${numFR(record.weight)} <small>kg × ${record.reps}</small></div></div>`).join(''):'<p class="muted">Aucun record enregistré.</p>'}</div>
+    <details class="card record-history"><summary>Records établis par mois</summary>${monthlyRecordsChart()}</details>
+    <p class="chart-note records-note">Le record correspond à la charge externe la plus élevée enregistrée, puis aux répétitions à cette charge. 0 kg correspond à un mouvement sans lest.</p>`;
 }
 function muscleStatus(value) {
   if (value <= 0) return { key: 'rest', label: 'Au repos', color: RESTING_MUSCLE_COLOR };
@@ -426,17 +505,17 @@ function renderMuscles() {
   currentWeekMuscleStats = effectiveMuscleStats(getWeekSessions());
   muscleViewerStatus = Object.fromEntries(MUSCLE_VIEW_GROUPS.map((group) => [group.key, muscleViewerGroupStatus(group.key)]));
   const worked = MUSCLE_VIEW_GROUPS.filter((group) => muscleViewerValue(group.key) > 0).length;
-  return `<div class="eyebrow">ANALYSE CORPORELLE</div><h1>Carte musculaire</h1><p class="page-subtitle">11 groupes sélectionnables. Les autres muscles restent visibles en rouge, sans interaction.</p>
+  return `<h1>Carte musculaire</h1><p class="page-subtitle">Séances validées cette semaine.</p>
     <div class="stats-grid muscle-summary-grid"><div class="stat-card"><div class="stat-label">Groupes sollicités</div><div class="stat-value">${worked}</div><div class="stat-foot">Cette semaine</div></div><div class="stat-card"><div class="stat-label">Groupes cliquables</div><div class="stat-value">${MUSCLE_VIEW_GROUPS.length}</div><div class="stat-foot">Sur le modèle 3D</div></div></div>
     <div class="muscle-legend"><span><i class="legend-dot rest"></i>Pas travaillé</span><span><i class="legend-dot moderate"></i>Sollicité</span><span><i class="legend-dot high"></i>Bien travaillé</span></div>
     <section class="muscle-model-card">
-      <div class="muscle-model-head"><div><strong>Modèle anatomique 3D</strong><small>Toutes les couches anatomiques visibles · rotation libre à 360°</small></div><button class="muscle-reset" id="muscleReset" type="button" aria-label="Réinitialiser la rotation">↺ <span>Recentrer</span></button></div>
+      <div class="muscle-model-head"><div><strong>Modèle anatomique 3D</strong><small>Rotation libre à 360°</small></div><button class="muscle-reset" id="muscleReset" type="button" aria-label="Réinitialiser la rotation">↺ <span>Recentrer</span></button></div>
       <div id="muscleViewer" class="muscle-viewer" aria-label="Modèle 3D anatomique : seuls onze groupes musculaires sont sélectionnables"><div class="muscle-viewer-loading">Chargement du modèle anatomique…</div></div>
       <div class="muscle-viewer-foot"><span id="muscleOrientation">VUE AVANT</span><span>Glisse pour tourner · touche un groupe autorisé</span></div>
     </section>
     <div class="muscle-group-picker-wrap"><div class="muscle-group-picker-title">UNE SÉLECTION PAR GROUPE</div><div class="muscle-group-picker" role="group" aria-label="Sélectionner un groupe musculaire">${MUSCLE_VIEW_GROUPS.map((group) => `<button type="button" data-muscle-group="${esc(group.key)}" aria-pressed="false">${esc(group.label)}</button>`).join('')}</div></div>
     <section id="muscleDetail" class="muscle-detail-card" aria-live="polite"></section>
-    <div class="notice" style="margin-top:13px">Les muscles superficiels, les muscles profonds et le squelette de soutien sont affichés ensemble en permanence. Groupes cliquables : biceps, triceps, trapèzes, grands dorsaux, ischio-jambiers, quadriceps, mollets, épaules, abdos, pectoraux et avant-bras. Tous les autres muscles restent rouges et ne peuvent pas être sélectionnés. Les couleurs vert, orange et rouge des 11 groupes suivent tes séances enregistrées.</div>`;
+    <p class="chart-note">Les zones rouges fixes ne sont pas sélectionnables. Les couleurs des 11 groupes suivent les séances validées de la semaine.</p>`;
 }
 
 function anatomyGroupFromName(rawName) {
@@ -480,7 +559,22 @@ function anatomyGroupFromName(rawName) {
   if (has(/brachioradialis|pronator|supinator|flexor carpi|extensor carpi|palmaris longus|flexor digitorum (?:superficialis|profundus)|extensor digitorum(?! brevis)|extensor indicis|extensor digiti minimi|flexor pollicis longus|abductor pollicis longus|extensor pollicis/)) return 'Avant-bras';
   return null;
 }
-function initMuscleViewer() {
+async function initMuscleViewer() {
+  const mount = document.getElementById('muscleViewer');
+  if (!mount) return;
+  try {
+    if (!anatomyImports) anatomyImports=Promise.all([
+      import('three'),import('three/addons/loaders/GLTFLoader.js'),import('three/addons/libs/meshopt_decoder.module.js')
+    ]).catch(error=>{anatomyImports=null;throw error;});
+    const [THREE,{GLTFLoader},{MeshoptDecoder}]=await anatomyImports;
+    if (!mount.isConnected || currentView!=='muscles') return;
+    mountMuscleViewer(THREE,GLTFLoader,MeshoptDecoder);
+  } catch(error) {
+    if (mount.isConnected) mount.innerHTML='<div class="muscle-viewer-loading">Impossible de charger le visualiseur 3D. Vérifie ta connexion internet.<button class="btn btn-secondary" data-action="retry-muscles">Réessayer</button></div>';
+    console.warn('Visualiseur 3D :',error);
+  }
+}
+function mountMuscleViewer(THREE,GLTFLoader,MeshoptDecoder) {
   const mount = document.getElementById('muscleViewer');
   if (!mount) return;
   let disposed = false;
@@ -891,7 +985,11 @@ function render() {
   app.innerHTML = (pages[currentView] || renderHome)();
   if (currentView === 'exercices') renderExercisesList();
   if (currentView === 'muscles') initMuscleViewer();
-  document.querySelectorAll('.nav-item').forEach((button) => button.classList.toggle('active', button.dataset.view === currentView || (currentView === 'historique' && button.dataset.view === 'seances')));
+  document.querySelectorAll('.nav-item').forEach(button=>{
+    const active=button.dataset.view===currentView||(currentView==='historique'&&button.dataset.view==='seances');
+    button.classList.toggle('active',active);
+    if(active) button.setAttribute('aria-current','page'); else button.removeAttribute('aria-current');
+  });
 }
 
 function readDraftFromDOM() {
@@ -1103,7 +1201,11 @@ function importData(file) {
 
 document.addEventListener('click', (event) => {
   const nav = event.target.closest('[data-view]');
-  if (nav) { setView(nav.dataset.view); return; }
+  if (nav) {
+    if (currentView==='builder' && draft && !confirm('Quitter la séance en cours sans enregistrer ?')) return;
+    if (currentView==='builder') { draft=null; editingSessionId=null; }
+    setView(nav.dataset.view); return;
+  }
   const control = event.target.closest('[data-action]');
   if (!control) return;
   const action = control.dataset.action;
@@ -1111,7 +1213,14 @@ document.addEventListener('click', (event) => {
   if (action === 'new-session') { startNewSession(); }
   else if (action === 'nav-exercises') { setView('exercices'); }
   else if (action === 'nav-muscles') { setView('muscles'); }
-  else if (action === 'nav-history') { setView('historique'); }
+  else if (action === 'nav-history') { sessionFilter='all'; setView('seances'); }
+  else if (action === 'nav-drafts') { sessionFilter='draft'; setView('seances'); }
+  else if (action === 'session-filter') { sessionFilter=control.dataset.filter; render(); }
+  else if (action === 'week-prev') { sessionWeekOffset--; render(); }
+  else if (action === 'week-next') { sessionWeekOffset=Math.min(0,sessionWeekOffset+1); render(); }
+  else if (action === 'month-prev') { recordMonthOffset--; render(); }
+  else if (action === 'month-next') { recordMonthOffset=Math.min(0,recordMonthOffset+1); render(); }
+  else if (action === 'retry-muscles') { render(); }
   else if (action === 'new-session' || action === 'create-session') { startNewSession(); }
   else if (action === 'exercise-filter') { exerciseFilter = control.dataset.filter; render(); }
   else if (action === 'exercise-detail') { openExerciseDetail(id); }
@@ -1169,6 +1278,7 @@ document.addEventListener('input', (event) => {
   if (event.target.id === 'draftNotes' && draft) draft.notes = event.target.value;
 });
 document.addEventListener('change', (event) => {
+  if (event.target.id === 'recordExercise') { recordExerciseId=event.target.value; render(); return; }
   if (event.target.id === 'draftDate' && draft) draft.date = event.target.value;
   if (event.target.id === 'draftCategory' && draft) draft.category = event.target.value;
   if (event.target.id === 'importFile') { importData(event.target.files?.[0]); event.target.value = ''; }

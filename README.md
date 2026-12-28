@@ -1,3 +1,27 @@
+# IRONLOG V20 — Interface et graphiques
+
+## Mise à jour depuis la V19
+1. Exporte une sauvegarde JSON dans Paramètres par précaution.
+2. Décompresse cette archive, puis dépose **tous les fichiers** à la racine du dépôt GitHub existant Dounsszerr800/ironlog (Add file → Upload files → Commit changes).
+3. Attends que GitHub Pages publie. Actualise sur PC et téléphone. Si l'ancienne version reste visible, ferme et relance l'application puis actualise ; ne vide pas le stockage.
+4. Le compte Supabase existant, ses règles, les séances et exercices sont conservés. Ne recrée pas de compte et ne modifie pas Supabase. L'adresse de l'application reste la même.
+
+## Améliorations V20
+- Interface mobile noir/rouge modernisée, navigation et zones tactiles plus lisibles, en-tête harmonisé avec l'icône existante.
+- Radar des onze groupes sur Accueil et Séances : valeurs de séries équivalentes, échelle progressive selon les données, aucun tracé de travail lorsque la semaine est vide.
+- Navigation entre les semaines dans Séances et filtres de l'historique (toutes, validées, brouillons).
+- Évolution sur un mois calendaire dans Records : sélection d'un exercice et du mois, charge externe maximale par jour ou répétitions pour les mouvements sans lest. Le graphique existant des records établis par mois reste disponible.
+- Les brouillons enregistrés restent synchronisés, mais seuls les entraînements validés alimentent les graphiques et records.
+- Les bibliothèques nécessaires au modèle 3D sont chargées seulement à l'ouverture de Muscles. La géométrie, les groupes et la palette musculaire n'ont pas changé.
+- La synchronisation cloud V19 et les clés de stockage locales sont inchangées.
+
+## Vérifications
+Tests JavaScript de rendu et de logique avec des données fictives : radar, validation d'une séance, navigation temporelle, historique filtré, choix du graphique mensuel, état vide, paramètres et 36 exercices. Les tests de fusion cloud V19 passent toujours ; son code est identique. Le moteur de navigateur local n'était pas disponible, donc la vérification visuelle sur le téléphone et le test réel de synchronisation nécessitent la publication.
+
+---
+
+## Historique des versions
+
 # IRONLOG V14 — Correction de la limite trapèzes / grands dorsaux
 
 Cette version corrige le classement anatomique mesh par mesh dans le visualiseur 3D.

@@ -10,28 +10,28 @@
   <link rel="apple-touch-icon" href="./apple-touch-icon.png">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-  <link rel="stylesheet" href="./styles.css?v=19">
+  <link rel="stylesheet" href="./styles.css?v=20">
   <title>IRONLOG — Training log</title>
 </head>
 <body>
   <div class="app-shell">
     <header class="topbar">
-      <a class="brand" href="#accueil" aria-label="IRONLOG accueil">
-        <span class="brand-mark">I</span>
+      <button class="brand" type="button" data-view="accueil" aria-label="IRONLOG accueil">
+        <img class="brand-mark" src="./icon.svg" width="36" height="36" alt="">
         <span class="brand-name">IRON<span>LOG</span></span>
-      </a>
+      </button>
       <div class="topbar-actions">
         <button id="cloudStatus" type="button" class="local-indicator" data-action="settings" data-kind="local" aria-label="État de la synchronisation cloud"><i></i><span>LOCAL</span></button>
-        <button class="icon-btn" id="settingsBtn" aria-label="Paramètres" title="Paramètres">⚙</button>
+        <button class="icon-btn" id="settingsBtn" aria-label="Paramètres" title="Paramètres"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3M4.93 4.93l2.12 2.12m9.9 9.9 2.12 2.12m0-14.14-2.12 2.12m-9.9 9.9-2.12 2.12"/><circle cx="12" cy="12" r="7"/></svg></button>
       </div>
     </header>
     <main id="app" class="main-content" tabindex="-1"></main>
     <nav class="bottom-nav" aria-label="Navigation principale">
-      <button class="nav-item active" data-view="accueil"><span class="nav-icon">⌂</span><span>Accueil</span></button>
-      <button class="nav-item" data-view="seances"><span class="nav-icon">▤</span><span>Séances</span></button>
-      <button class="nav-item" data-view="exercices"><span class="nav-icon">✣</span><span>Exercices</span></button>
-      <button class="nav-item" data-view="records"><span class="nav-icon">♛</span><span>Records</span></button>
-      <button class="nav-item" data-view="muscles"><span class="nav-icon">◉</span><span>Muscles</span></button>
+      <button class="nav-item active" data-view="accueil"><span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1z"/></svg></span><span>Accueil</span></button>
+      <button class="nav-item" data-view="seances"><span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4V3h6v1M9 10h6m-6 4h6m-6 4h4"/></svg></span><span>Séances</span></button>
+      <button class="nav-item" data-view="exercices"><span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="m6 6 12 12M4 10l6-6m4 16 6-6M2 8l6-6m8 20 6-6"/></svg></span><span>Exercices</span></button>
+      <button class="nav-item" data-view="records"><span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M8 21h8m-4-4v4M7 3h10v7a5 5 0 0 1-10 0V3zM7 5H3v2a4 4 0 0 0 4 4m10-6h4v2a4 4 0 0 1-4 4"/></svg></span><span>Records</span></button>
+      <button class="nav-item" data-view="muscles"><span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="4" r="2"/><path d="M6 9h12l2 5m-16 0 2-5m6-1v7m-4-4 1 5-2 5m9-10-1 5 2 5m-8-5h6"/></svg></span><span>Muscles</span></button>
     </nav>
   </div>
   <div id="modalRoot"></div>
@@ -39,6 +39,6 @@
   <script type="importmap">
     {"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.1/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.1/examples/jsm/"}}
   </script>
-  <script type="module" src="./app.js?v=19"></script>
+  <script type="module" src="./app.js?v=20"></script>
 </body>
 </html>
