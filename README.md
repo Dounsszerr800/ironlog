@@ -1,3 +1,29 @@
+# IRONLOG V25 — Calendrier d'entraînement
+
+## Nouveautés
+- Nouvel onglet Calendrier dans la navigation et module Planning à l'accueil.
+- Calendrier mensuel du lundi au dimanche, navigation libre entre les mois passés et futurs, sélection des journées.
+- Les séances de musculation et street workout déjà enregistrées apparaissent automatiquement : vert pour une séance validée, gris pour un brouillon. Une activité prévue au calendrier apparaît en rouge.
+- Ajout manuel d'un entraînement de MMA, grappling, lutte, boxe, kick-boxing, salle, street workout, cardio ou autre. Renseigner un nom, une date, un horaire facultatif et des notes.
+- Répétitions hebdomadaires de 4, 8 ou 12 occurrences au choix (la première date est incluse). Chaque occurrence est indépendante et se modifie ou se supprime individuellement.
+- Marquer une activité comme réalisée, ou la repasser en prévu. Les activités manuelles ne sont pas assimilées à des séries de musculation et ne modifient pas les records ni le calcul des muscles.
+- Depuis un entraînement prévu en salle, street workout ou mixte, créer sa séance détaillée. Après validation, la séance remplace son activité prévue dans le calendrier pour éviter de la compter deux fois.
+- Le planning est inclus dans la sauvegarde JSON et dans la synchronisation Supabase existante. Aucune nouvelle table ni configuration SQL nécessaire. La synchronisation sur les appareils reste soumise à une connexion active et au même compte IRONLOG.
+- Le calendrier reste personnel ; il n'est pas partagé entre les comptes. Aucun rappel push ou calendrier externe n'est ajouté dans cette version.
+
+## Mise à jour
+1. Exporte une sauvegarde JSON de tes données existantes par les paramètres IRONLOG.
+2. Décompresse la V25 et dépose tous les fichiers à la racine du dépôt GitHub existant.
+3. Actualise IRONLOG sur le PC **et** le téléphone avant d'utiliser le calendrier. Les versions antérieures ne connaissent pas ce nouveau champ de données ; une version V25 peut restaurer un champ absent à partir de sa copie locale ou de sa dernière synchronisation.
+4. Dans Calendrier, sélectionne une date puis « Ajouter ». Choisis le type et l'état et ajoute les horaires si besoin.
+5. Pour un entraînement de club, sélectionne « Chaque semaine » avec le nombre d'occurrences désiré. Une fois la séance réalisée, ouvre sa fiche puis « Marquer comme réalisé ».
+6. Pour une séance de musculation, continue d'enregistrer et de valider tes séries comme avant ou crée une séance détaillée en partant du calendrier.
+
+## Vérifications
+Tests simulés : calendrier mensuel, années bissextiles, changement de mois, répétitions traversant une nouvelle année, validation et suppression d'activités, liaison avec une séance détaillée, absence de double comptage, isolation des statistiques, fusion cloud des événements, sauvegarde et séparation des comptes. Rendu réel sur mobile et synchronisation avec ton compte à vérifier après déploiement. Spotify et le calcul des muscles restent inchangés.
+
+---
+
 # IRONLOG V24 — Spotify Connect (télécommande)
 - Remplace le lecteur V23 à liens par une connexion officielle OAuth PKCE, sans secret client. Le Client ID public de l'application Spotify IRONLOG est préconfiguré.
 - Dans Spotify for Developers, l'URI de redirection doit être exactement : https://dounsszerr800.github.io/ironlog/spotify-callback.html

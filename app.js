@@ -1,4 +1,4 @@
-import { createCloudSync } from './cloud.js?v=20';
+import { createCloudSync } from './cloud.js?v=25';
 import { createSpotifyPanel } from './spotify.js?v=24';
 
 const STORAGE_KEY = 'ironlog-data-v1';
@@ -65,11 +65,11 @@ const DEFAULT_EXERCISES = [
   { id: "shrug", name: "Shrugs", category: "Salle", muscle: "Trapèzes", secondary: ["Avant-bras"], equipment: "Haltères ou barre", type: "Hypertrophie" }
 ];
 
-function emptyDB() { return { sessions: [], customExercises: [], createdAt: new Date().toISOString() }; }
+function emptyDB() { return { sessions: [], customExercises: [], calendarEvents: [], createdAt: new Date().toISOString() }; }
 function loadDB() {
   try {
     const parsed = JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null');
-    if (parsed && Array.isArray(parsed.sessions) && Array.isArray(parsed.customExercises)) return parsed;
+    if (parsed && Array.isArray(parsed.sessions) && Array.isArray(parsed.customExercises)) return { ...parsed, calendarEvents: Array.isArray(parsed.calendarEvents)?parsed.calendarEvents:[] };
   } catch (error) { console.warn('Données IRONLOG illisibles :', error); }
   return emptyDB();
 }
@@ -382,6 +382,176 @@ function monthlyRecordsChart() {
 function statCard(label,value,detail) {
   return `<div class="stat-card"><div class="stat-label">${label}</div><div class="stat-value">${value}</div><div class="stat-foot">${detail}</div></div>`;
 }
+// V25 — personal calendar: planned and manually logged activities are separate
+// from workout sets. Existing validated workouts appear automatically.
+const CALENDAR_TYPES=['Salle','Street workout','Mixte','MMA','Grappling','Lutte','Boxe','Kick-boxing','Cardio','Autre'];
+const CALENDAR_LIFT_TYPES=new Set(['Salle','Street workout','Mixte']);
+let calendarDate=todayISO();
+let calendarMonth=calendarDate.slice(0,7);
+function localISO(d) {
+  return [d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-');
+}
+function validCalendarDate(date) {
+  return typeof date==='string' && /^\d{4}-\d{2}-\d{2}$/.test(date) && Number.isFinite(dateObj(date).getTime()) && localISO(dateObj(date))===date;
+}
+function calendarMonthDays(month) {
+  const d=dateObj(month+'-01');
+  const first=(d.getDay()+6)%7;
+  const count=new Date(d.getFullYear(),d.getMonth()+1,0).getDate();
+  const after=(7-(first+count)%7)%7;
+  return Array.from({length:first+count+after},(_,i)=>{
+    const day=i-first+1;
+    const value=new Date(d.getFullYear(),d.getMonth(),day,12);
+    return {date:localISO(value),inMonth:day>=1&&day<=count,day:value.getDate()};
+  });
+}
+function calendarEvents() { return Array.isArray(db.calendarEvents)?db.calendarEvents.filter(e=>e&&typeof e.id==='string'):[]; }
+function linkedSessions(id) { return db.sessions.filter(s=>s.calendarEventId===id); }
+function calendarEntries() {
+  const entries=[];
+  const suppressedDrafts=new Set();
+  for(const event of calendarEvents()) {
+    if(!validCalendarDate(event.date))continue;
+    const linked=linkedSessions(event.id);
+    // A validated linked strength session replaces its planned activity.
+    if(linked.some(isValidatedSession))continue;
+    for(const s of linked)if(!isValidatedSession(s))suppressedDrafts.add(s.id);
+    entries.push({kind:'event',id:event.id,date:event.date,start:event.start||'',end:event.end||'',name:event.name,type:event.type,status:event.status==='done'?'done':'planned',linked:linked[0]||null,event});
+  }
+  for(const session of db.sessions){
+    if(!validCalendarDate(session.date)||suppressedDrafts.has(session.id))continue;
+    const plan=calendarEvents().find(e=>e.id===session.calendarEventId);
+    entries.push({kind:'session',id:session.id,date:session.date,start:plan?.start||'',end:plan?.end||'',name:session.name,type:session.category,status:isValidatedSession(session)?'done':'draft',session});
+  }
+  return entries.sort((a,b)=>a.date.localeCompare(b.date)||a.start.localeCompare(b.start)||String(a.name).localeCompare(String(b.name),'fr'));
+}
+function calendarStatusLabel(status){return {done:'Réalisé',planned:'Prévu',draft:'Brouillon'}[status]||'Prévu';}
+function calendarTime(entry){return entry.start?(entry.end?entry.start+' – '+entry.end:entry.start):'Horaire libre';}
+function calendarEntryRow(e){
+  const action=e.kind==='session'?'session-detail':'calendar-detail';
+  const meta=e.kind==='session'?e.type+' · '+sessionSetCount(e.session)+' séries':e.type+' · '+calendarTime(e);
+  return `<button type="button" class="calendar-entry" data-action="${action}" data-id="${esc(e.id)}"><span class="calendar-entry-stripe" data-status="${e.status}"></span><span class="calendar-entry-main"><strong>${esc(e.name)}</strong><small>${esc(meta)}</small>${e.linked?'<small>Séance liée en brouillon</small>':''}</span><span class="calendar-entry-state" data-status="${e.status}">${calendarStatusLabel(e.status)}</span><span class="calendar-chevron" aria-hidden="true">›</span></button>`;
+}
+function calendarHomeCard(){
+  const today=todayISO();
+  const next=calendarEntries().filter(e=>e.status==='planned'&&e.date>=today).slice(0,2);
+  return `<section class="card calendar-home"><div class="section-head"><h2><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M7 3v4m10-4v4M3 10h18"/></svg> Planning</h2><button class="section-link" data-view="calendrier">Calendrier ›</button></div>${next.length?next.map(e=>`<button type="button" class="calendar-home-event" data-action="calendar-open-date" data-date="${esc(e.date)}"><span><strong>${esc(e.name)}</strong><small>${esc(e.type)} · ${esc(calendarTime(e))}</small></span><b>${esc(formatDate(e.date,{weekday:'short',day:'numeric',month:'short'}))}</b></button>`).join(''):'<p class="muted calendar-home-empty">Aucun entraînement prévu.</p>'}<button type="button" class="btn btn-secondary btn-full" data-action="calendar-plan-today">＋ Programmer un entraînement</button></section>`;
+}
+function renderCalendar(){
+  const today=todayISO(),monthStart=calendarMonth+'-01';
+  const monthLabel=dateObj(monthStart).toLocaleDateString('fr-FR',{month:'long',year:'numeric'});
+  const entries=calendarEntries();
+  const monthEntries=entries.filter(e=>e.date.startsWith(calendarMonth+'-'));
+  const byDay=new Map();
+  entries.forEach(e=>{if(!byDay.has(e.date))byDay.set(e.date,[]);byDay.get(e.date).push(e);});
+  const done=monthEntries.filter(e=>e.status==='done').length;
+  const planned=monthEntries.filter(e=>e.status==='planned').length;
+  const days=calendarMonthDays(calendarMonth).map(day=>{
+    const all=byDay.get(day.date)||[];
+    const statuses=['done','planned','draft'].filter(s=>all.some(e=>e.status===s));
+    const label=formatDate(day.date,{weekday:'long',day:'numeric',month:'long',year:'numeric'})+(all.length?', '+all.length+' activité(s)':'');
+    return `<button type="button" class="calendar-day ${day.inMonth?'':'calendar-outside'} ${day.date===today?'calendar-today':''} ${day.date===calendarDate?'calendar-selected':''}" data-action="calendar-day" data-date="${day.date}" aria-label="${esc(label)}" aria-pressed="${day.date===calendarDate}"><span>${day.day}</span><span class="calendar-dots">${statuses.map(s=>`<i data-status="${s}"></i>`).join('')}</span></button>`;
+  }).join('');
+  const selected=byDay.get(calendarDate)||[];
+  const weekday=formatDate(calendarDate,{weekday:'long',day:'numeric',month:'long'});
+  return `<div class="page-title-row dashboard-title calendar-title"><div><h1>Calendrier</h1><p class="page-subtitle">Tes entraînements et ton planning.</p></div><button class="btn btn-primary" data-action="calendar-add">＋ Ajouter</button></div>
+    <section class="card calendar-card">
+      <div class="calendar-month-head"><button class="period-button" type="button" data-action="calendar-prev" aria-label="Mois précédent">‹</button><h2>${esc(monthLabel)}</h2><button class="period-button" type="button" data-action="calendar-next" aria-label="Mois suivant">›</button></div>
+      <div class="calendar-month-summary"><span><i data-status="done"></i><strong>${done}</strong> réalisé${done===1?'':'s'}</span><span><i data-status="planned"></i><strong>${planned}</strong> prévu${planned===1?'':'s'}</span><button type="button" class="section-link" data-action="calendar-today">Aujourd'hui</button></div>
+      <div class="calendar-grid" role="group" aria-label="Calendrier de ${esc(monthLabel)}">${['Lun','Mar','Mer','Jeu','Ven','Sam','Dim'].map(day=>`<span class="calendar-weekday">${day}</span>`).join('')}${days}</div>
+      <div class="calendar-legend"><span><i data-status="done"></i> Réalisé</span><span><i data-status="planned"></i> Prévu</span><span><i data-status="draft"></i> Brouillon</span></div>
+    </section>
+    <div class="section-head calendar-selected-heading"><h2>${esc(weekday)}</h2><span class="muted">${selected.length} activité${selected.length===1?'':'s'}</span></div>
+    ${selected.length?selected.map(calendarEntryRow).join(''):'<div class="card calendar-empty">Rien d’enregistré pour cette date.</div>'}
+    <div class="calendar-day-actions"><button type="button" class="btn btn-primary btn-full" data-action="calendar-add">＋ Programmer / noter</button><button type="button" class="btn btn-secondary btn-full" data-action="calendar-new-workout">Créer une séance détaillée</button></div>`;
+}
+function selectCalendarDate(date,open=false){
+  if(!validCalendarDate(date))return;
+  calendarDate=date;calendarMonth=date.slice(0,7);
+  if(open)setView('calendrier');else render();
+}
+function moveCalendarMonth(amount){
+  const d=dateObj(calendarMonth+'-01');d.setMonth(d.getMonth()+amount);
+  calendarMonth=localISO(d).slice(0,7);
+  calendarDate=calendarMonth===todayISO().slice(0,7)?todayISO():calendarMonth+'-01';
+  render();
+}
+function openCalendarForm(id=null) {
+  const old=calendarEvents().find(e=>e.id===id);
+  if(id&&!old)return;
+  // A linked workout owns its detailed record; edit its date/name from the workout.
+  const body=`<form id="calendarForm" data-id="${esc(id||'')}">
+  <label class="form-label" for="calName">Nom de l’entraînement</label><input id="calName" class="field" name="name" maxlength="70" required placeholder="Ex. MMA au club" value="${esc(old?.name||'')}">
+  <label class="form-label" for="calType">Activité</label><select class="field" id="calType" name="type">${CALENDAR_TYPES.map(t=>`<option value="${esc(t)}" ${t===(old?.type||'MMA')?'selected':''}>${esc(t)}</option>`).join('')}</select>
+  <label class="form-label" for="calDate">Date</label><input class="field" type="date" id="calDate" name="date" required value="${esc(old?.date||calendarDate)}">
+  <div class="field-row"><div><label class="form-label" for="calStart">Début (facultatif)</label><input class="field" id="calStart" type="time" name="start" value="${esc(old?.start||'')}"></div><div><label class="form-label" for="calEnd">Fin (facultatif)</label><input class="field" id="calEnd" type="time" name="end" value="${esc(old?.end||'')}"></div></div>
+  <label class="form-label" for="calStatus">État</label><select class="field" id="calStatus" name="status"><option value="planned" ${old?.status!=='done'?'selected':''}>Prévu</option><option value="done" ${old?.status==='done'?'selected':''}>Déjà réalisé</option></select>
+  ${!old?`<label class="form-label" for="calRepeat">Répétition (facultatif)</label><select class="field" id="calRepeat" name="repeat"><option value="1">Une fois</option><option value="4">Chaque semaine · 4 occurrences</option><option value="8">Chaque semaine · 8 occurrences</option><option value="12">Chaque semaine · 12 occurrences</option></select><p class="calendar-form-help">Pour les activités prévues uniquement. Les dates sont modifiables une par une.</p>`:''}
+  <label class="form-label" for="calNotes">Notes (facultatif)</label><textarea class="field" id="calNotes" name="notes" maxlength="500" placeholder="Lieu, groupe, informations…">${esc(old?.notes||'')}</textarea>
+  <p class="calendar-form-help">Les activités du calendrier n’ajoutent pas de séries aux muscles ou aux records.</p><button type="submit" class="btn btn-primary btn-full" style="margin-top:12px">Enregistrer</button></form>`;
+  openModal(old?'Modifier l’entraînement':'Ajouter un entraînement',body);
+}
+function makeCalendarEvents(input, old=null, idMaker=()=>crypto.randomUUID?.()||Date.now()+'-'+Math.random().toString(36).slice(2), now=new Date().toISOString()){
+  const name=String(input.name||'').trim().slice(0,70),date=String(input.date||''),type=String(input.type||''),status=String(input.status||'planned');
+  const start=String(input.start||''),end=String(input.end||'');
+  const timeOk=t=>!t||/^([01]\d|2[0-3]):[0-5]\d$/.test(t);
+  if(!name||!validCalendarDate(date)||!CALENDAR_TYPES.includes(type)||!['planned','done'].includes(status)||!timeOk(start)||!timeOk(end))throw new Error('Vérifie les informations de l’entraînement.');
+  if(end&&!start)throw new Error('Indique aussi l’heure de début.');
+  if(end&&end<=start)throw new Error('L’heure de fin doit être après le début (même jour).');
+  if(status==='done'&&date>todayISO())throw new Error('Un entraînement futur ne peut pas être marqué comme réalisé.');
+  const repeat=old||status==='done'?1:[1,4,8,12].includes(Number(input.repeat))?Number(input.repeat):1;
+  return Array.from({length:repeat},(_,i)=>{
+    const day=dateObj(date);day.setDate(day.getDate()+i*7);
+    return {id:old?.id||'cal-'+idMaker(),name,type,date:localISO(day),start,end,status,notes:String(input.notes||'').trim().slice(0,500),createdAt:old?.createdAt||now,updatedAt:now};
+  });
+}
+function saveCalendarForm(event){
+  event.preventDefault();
+  const id=event.target.dataset.id;
+  const old=id?calendarEvents().find(e=>e.id===id):null;
+  if(id&&!old){showToast('Cet entraînement n’existe plus.');closeModal();return;}
+  if(old&&linkedSessions(old.id).length){showToast('Une séance détaillée est déjà liée. Modifie cette séance.');return;}
+  try{
+    const next=makeCalendarEvents(Object.fromEntries(new FormData(event.target)),old);
+    const previous=db.calendarEvents;
+    db.calendarEvents=[...calendarEvents().filter(e=>e.id!==id),...next];
+    if(!saveDB()){db.calendarEvents=previous;return;}
+    calendarDate=next[0].date;calendarMonth=calendarDate.slice(0,7);
+    closeModal();setView('calendrier');showToast(next.length===1?'Entraînement enregistré.':next.length+' dates enregistrées.');
+  }catch(e){showToast(e.message);}
+}
+function openCalendarDetail(id){
+  const e=calendarEvents().find(event=>event.id===id);
+  if(!e)return;
+  const linked=linkedSessions(id).find(s=>!isValidatedSession(s));
+  const status=e.status==='done'?'done':'planned';
+  const body=`<div class="calendar-detail-meta"><span class="calendar-entry-state" data-status="${status}">${calendarStatusLabel(status)}</span><span class="pill">${esc(e.type)}</span></div><p>${esc(formatDate(e.date,{weekday:'long',day:'numeric',month:'long',year:'numeric'}))} · ${esc(calendarTime(e))}</p>${e.notes?`<p class="calendar-notes">${esc(e.notes)}</p>`:''}<p class="calendar-form-help">${linked?'Cette activité est liée à une séance en brouillon. Valide la séance détaillée pour actualiser les records.':'Cette activité reste dans le calendrier uniquement.'}</p>`;
+  const actions=linked?`<button class="btn btn-primary" data-action="session-detail" data-id="${esc(linked.id)}">Voir la séance</button>`:`${status==='planned'&&CALENDAR_LIFT_TYPES.has(e.type)?`<button class="btn btn-primary" data-action="calendar-start" data-id="${esc(id)}">Créer la séance détaillée</button>`:''}${status==='done'||e.date<=todayISO()?`<button class="btn ${status==='done'?'btn-secondary':'btn-primary'}" data-action="calendar-toggle" data-id="${esc(id)}">${status==='done'?'Repasser en prévu':'Marquer comme réalisé'}</button>`:''}<button class="btn btn-secondary" data-action="calendar-edit" data-id="${esc(id)}">Modifier</button><button class="btn btn-danger" data-action="calendar-delete" data-id="${esc(id)}">Supprimer</button>`;
+  openModal(esc(e.name),body,actions);
+}
+function toggleCalendarEvent(id){
+  const old=calendarEvents().find(e=>e.id===id);if(!old||linkedSessions(id).length)return;
+  if(old.status!=='done'&&old.date>todayISO()){showToast('Cet entraînement est prévu dans le futur.');return;}
+  const previous=db.calendarEvents;
+  db.calendarEvents=calendarEvents().map(e=>e.id===id?{...e,status:e.status==='done'?'planned':'done',updatedAt:new Date().toISOString()}:e);
+  if(!saveDB()){db.calendarEvents=previous;return;}
+  closeModal();render();showToast('Calendrier mis à jour.');
+}
+function deleteCalendarEvent(id){
+  if(linkedSessions(id).length||!confirm('Supprimer uniquement cet entraînement du calendrier ?'))return;
+  const previous=db.calendarEvents;db.calendarEvents=calendarEvents().filter(e=>e.id!==id);
+  if(!saveDB()){db.calendarEvents=previous;return;}
+  closeModal();render();showToast('Entraînement supprimé.');
+}
+function startCalendarWorkout(id){
+  const e=calendarEvents().find(e=>e.id===id);
+  if(!e||!CALENDAR_LIFT_TYPES.has(e.type)||e.status==='done')return;
+  const linked=linkedSessions(id)[0];
+  if(linked){openSessionDetail(linked.id);return;}
+  closeModal();startNewSession({date:e.date,name:e.name,category:e.type,notes:e.notes,calendarEventId:e.id});
+}
+
+
 function renderHome() {
   const period = periodWeek();
   const week = period.sessions;
@@ -392,6 +562,7 @@ function renderHome() {
   return `<div class="dashboard-title"><div><p class="date-line">${new Date().toLocaleDateString('fr-FR',{weekday:'long',day:'numeric',month:'long'})}</p><h1>Accueil</h1></div></div>
     ${renderChrono()}
     ${spotify.renderCard()}
+    ${calendarHomeCard()}
     <section class="week-panel"><div class="week-panel-head"><div><h2>Cette semaine</h2><p>${esc(period.label)}</p></div><span class="week-number">${week.length}<small>séance${week.length!==1?'s':''}</small></span></div><div class="week-actions"><button class="btn btn-secondary btn-full" data-action="new-session">Nouvelle séance <span aria-hidden="true">＋</span></button><button class="btn btn-quiet btn-full" data-action="nav-history">Mon historique <span aria-hidden="true">›</span></button></div>${drafts?`<button class="draft-link" data-action="nav-drafts"><span><i></i>${drafts} séance${drafts>1?'s':''} en brouillon</span><span>Voir ›</span></button>`:''}</section>
     <div class="stats-grid dashboard-stats">${statCard('Séries',sets,'Cette semaine')}${statCard('Exercices suivis',records,'Records enregistrés')}${statCard('Séances validées',getValidatedSessions().length,'Depuis le début')}${statCard('Brouillons',drafts,'Non comptabilisés')}</div>
     <div class="section-head"><h2>Muscles cette semaine</h2><button class="section-link" data-action="nav-muscles">Vue 3D ›</button></div>
@@ -1062,7 +1233,7 @@ function mountMuscleViewer(THREE,GLTFLoader,MeshoptDecoder) {
 function renderHistory() { return renderSessions(); }
 function render() {
   if (muscleViewerCleanup) { muscleViewerCleanup(); muscleViewerCleanup = null; }
-  const pages = { accueil: renderHome, seances: renderSessions, exercices: renderExercises, records: renderRecords, muscles: renderMuscles, historique: renderHistory };
+  const pages = { accueil: renderHome, seances: renderSessions, exercices: renderExercises, records: renderRecords, muscles: renderMuscles, calendrier: renderCalendar, historique: renderHistory };
   app.innerHTML = (pages[currentView] || renderHome)();
   syncChronoUI();
   spotify.afterRender();
@@ -1093,9 +1264,9 @@ function readDraftFromDOM() {
     if (set) set[field] = input.value;
   });
 }
-function startNewSession() {
+function startNewSession(options = {}) {
   editingSessionId = null;
-  draft = { id: `s-${crypto.randomUUID?.() || Date.now()+"-"+Math.random().toString(36).slice(2)}`, name: 'Séance du jour', date: todayISO(), category: 'Salle', notes: '', exercises: [] };
+  draft = { id: `s-${crypto.randomUUID?.() || Date.now()+"-"+Math.random().toString(36).slice(2)}`, name: options.name || 'Séance du jour', date: options.date || todayISO(), category: options.category || 'Salle', notes: options.notes || '', exercises: [], ...(options.calendarEventId ? {calendarEventId:options.calendarEventId} : {}) };
   currentView = 'builder';
   renderBuilder();
   window.scrollTo({ top: 0, behavior: 'instant' });
@@ -1131,13 +1302,15 @@ function saveSession() {
   const exercises = draft.exercises.map((item) => ({ ...item, sets: item.sets.map((set) => ({ weight: Math.max(0, Number(set.weight) || 0), reps: Math.max(0, Math.floor(Number(set.reps) || 0)) })).filter((set) => set.reps > 0) })).filter((item) => item.sets.length);
   if (!exercises.length) { showToast('Ajoute au moins un exercice avec une série complétée.'); return; }
   const previous = db.sessions.find((item) => item.id === draft.id);
-  const session = { id: draft.id, name: cleanName, date: draft.date, category: draft.category, notes: (draft.notes || '').trim(), exercises, completed: false, createdAt: previous?.createdAt || new Date().toISOString(), updatedAt: new Date().toISOString() };
+  const session = { id: draft.id, name: cleanName, date: draft.date, category: draft.category, notes: (draft.notes || '').trim(), exercises, ...(draft.calendarEventId ? {calendarEventId:draft.calendarEventId} : {}), completed: false, createdAt: previous?.createdAt || new Date().toISOString(), updatedAt: new Date().toISOString() };
   if (previous) db.sessions = db.sessions.map((item) => item.id === session.id ? session : item);
   else db.sessions.push(session);
   db.sessions.sort((a,b) => b.date.localeCompare(a.date));
+  if(session.calendarEventId) db.calendarEvents=calendarEvents().map(e=>e.id===session.calendarEventId?{...e,date:session.date,name:session.name,type:session.category,updatedAt:new Date().toISOString()}:e);
   saveDB();
+  const calendarLinked=!!session.calendarEventId;
   draft = null; editingSessionId = null;
-  setView('seances');
+  if(calendarLinked){calendarDate=session.date;calendarMonth=session.date.slice(0,7);setView('calendrier');}else setView('seances');
   showToast('Séance enregistrée en brouillon. Valide-la pour actualiser les statistiques.');
 }
 function openModal(title, body, actions = '') {
@@ -1167,7 +1340,7 @@ function editSession(id) {
   const session = db.sessions.find((item) => item.id === id);
   if (!session) return;
   editingSessionId = id;
-  draft = { id: session.id, name: session.name, date: session.date, category: session.category, notes: session.notes || '', exercises: session.exercises.map((item) => ({ ...item, secondary: [...(item.secondary || [])], sets: item.sets.map((set) => ({ weight: String(set.weight ?? 0), reps: String(set.reps ?? '') })) })) };
+  draft = { id: session.id, name: session.name, date: session.date, category: session.category, notes: session.notes || '', ...(session.calendarEventId ? {calendarEventId:session.calendarEventId} : {}), exercises: session.exercises.map((item) => ({ ...item, secondary: [...(item.secondary || [])], sets: item.sets.map((set) => ({ weight: String(set.weight ?? 0), reps: String(set.reps ?? '') })) })) };
   closeModal(); currentView = 'builder'; renderBuilder(); window.scrollTo({ top: 0, behavior: 'instant' });
 }
 function validateSession(id) {
@@ -1224,7 +1397,7 @@ function refreshCloudStatus(state) {
   if (last) last.textContent = state.last ? 'Dernière synchronisation : '+new Date(state.last).toLocaleString('fr-FR') : 'Aucune synchronisation effectuée.';
 }
 function openSettings() {
-  const body = `${cloudPanel()}<div class="settings-list"><button class="settings-row" data-action="export-data"><span><strong>Exporter mes données</strong><small>Télécharger une sauvegarde JSON.</small></span><span>↓</span></button><button class="settings-row" data-action="import-data"><span><strong>Importer une sauvegarde</strong><small>Restaurer un fichier JSON IRONLOG.</small></span><span>↑</span></button><button class="settings-row" data-action="reset-data"><span><strong style="color:#ff858b">Effacer mes données</strong><small>Supprimer séances et exercices personnalisés, y compris dans le cloud si connecté.</small></span><span>×</span></button></div><p class="muted" style="font-size:10px;margin:13px 0 0">Synchronisation automatique à chaque modification enregistrée et chaque minute pendant l’utilisation. Hors connexion, les données restent sur l'appareil et sont synchronisées au retour du réseau.</p>`;
+  const body = `${cloudPanel()}<div class="settings-list"><button class="settings-row" data-action="export-data"><span><strong>Exporter mes données</strong><small>Télécharger une sauvegarde JSON.</small></span><span>↓</span></button><button class="settings-row" data-action="import-data"><span><strong>Importer une sauvegarde</strong><small>Restaurer un fichier JSON IRONLOG.</small></span><span>↑</span></button><button class="settings-row" data-action="reset-data"><span><strong style="color:#ff858b">Effacer mes données</strong><small>Supprimer séances, calendrier et exercices personnalisés, y compris dans le cloud si connecté.</small></span><span>×</span></button></div><p class="muted" style="font-size:10px;margin:13px 0 0">Synchronisation automatique à chaque modification enregistrée et chaque minute pendant l’utilisation. Hors connexion, les données restent sur l'appareil et sont synchronisées au retour du réseau.</p>`;
   openModal('Paramètres', body);
 }
 async function handleCloudAuth(event) {
@@ -1273,9 +1446,9 @@ function importData(file) {
     try {
       const parsed = JSON.parse(String(reader.result));
       const imported = parsed.data || parsed;
-      if (!Array.isArray(imported.sessions) || !Array.isArray(imported.customExercises)) throw new Error('Format non reconnu');
+      if (!Array.isArray(imported.sessions) || !Array.isArray(imported.customExercises) || ('calendarEvents' in imported&&!Array.isArray(imported.calendarEvents))) throw new Error('Format non reconnu');
       if (!confirm('Importer cette sauvegarde et remplacer les données de cet appareil ? Si le compte est synchronisé, les modifications seront aussi envoyées au cloud.')) return;
-      db = { sessions: imported.sessions, customExercises: imported.customExercises, createdAt: imported.createdAt || new Date().toISOString(), ...(Array.isArray(imported.syncConflicts) ? {syncConflicts:imported.syncConflicts} : {}) };
+      db = { sessions: imported.sessions, customExercises: imported.customExercises, calendarEvents: Array.isArray(imported.calendarEvents)?imported.calendarEvents:[], createdAt: imported.createdAt || new Date().toISOString(), ...(Array.isArray(imported.syncConflicts) ? {syncConflicts:imported.syncConflicts} : {}) };
       saveDB(); closeModal(); render(); showToast('Sauvegarde restaurée.');
     } catch (error) { showToast('Fichier invalide ou non reconnu.'); }
   };
@@ -1297,6 +1470,19 @@ document.addEventListener('click', (event) => {
   const id = control.dataset.id;
   if (action === 'chrono-toggle') { toggleChrono(); }
   else if (action === 'chrono-reset') { resetChrono(); }
+  else if (action === 'calendar-prev') { moveCalendarMonth(-1); }
+  else if (action === 'calendar-next') { moveCalendarMonth(1); }
+  else if (action === 'calendar-today') { selectCalendarDate(todayISO()); }
+  else if (action === 'calendar-day') { selectCalendarDate(control.dataset.date); }
+  else if (action === 'calendar-open-date') { selectCalendarDate(control.dataset.date,true); }
+  else if (action === 'calendar-plan-today') { selectCalendarDate(todayISO(),true); openCalendarForm(); }
+  else if (action === 'calendar-add') { openCalendarForm(); }
+  else if (action === 'calendar-detail') { openCalendarDetail(id); }
+  else if (action === 'calendar-edit') { openCalendarForm(id); }
+  else if (action === 'calendar-toggle') { toggleCalendarEvent(id); }
+  else if (action === 'calendar-delete') { deleteCalendarEvent(id); }
+  else if (action === 'calendar-start') { startCalendarWorkout(id); }
+  else if (action === 'calendar-new-workout') { startNewSession({date:calendarDate}); }
   else if (action === 'new-session') { startNewSession(); }
   else if (action === 'nav-exercises') { setView('exercices'); }
   else if (action === 'nav-muscles') { setView('muscles'); }
@@ -1344,7 +1530,7 @@ document.addEventListener('click', (event) => {
   else if (action === 'export-data') { exportData(); }
   else if (action === 'import-data') { document.getElementById('importFile').click(); }
   else if (action === 'reset-data') {
-    if (confirm('Effacer toutes les séances et tous les exercices personnalisés ? Si cet appareil est lié au cloud, les suppressions seront synchronisées. Exporte une sauvegarde avant de continuer.')) { db = emptyDB(); saveDB(); closeModal(); render(); showToast('Données effacées.'); }
+    if (confirm('Effacer toutes les séances, le calendrier et les exercices personnalisés ? Si cet appareil est lié au cloud, les suppressions seront synchronisées. Exporte une sauvegarde avant de continuer.')) { db = emptyDB(); saveDB(); closeModal(); render(); showToast('Données effacées.'); }
   }
 });
 
@@ -1365,6 +1551,7 @@ document.addEventListener('input', (event) => {
   if (event.target.id === 'draftNotes' && draft) draft.notes = event.target.value;
 });
 document.addEventListener('change', (event) => {
+  if (event.target.id === 'calStatus') { const repeat=document.getElementById('calRepeat'); if(repeat){repeat.disabled=event.target.value==='done';if(repeat.disabled)repeat.value='1';} return; }
   if (event.target.id === 'recordExercise') { recordExerciseId=event.target.value; render(); return; }
   if (event.target.id === 'draftDate' && draft) draft.date = event.target.value;
   if (event.target.id === 'draftCategory' && draft) draft.category = event.target.value;
@@ -1372,6 +1559,7 @@ document.addEventListener('change', (event) => {
 });
 document.addEventListener('submit', (event) => {
   if (event.target.id === 'cloudAuthForm') { handleCloudAuth(event); return; }
+  if (event.target.id === 'calendarForm') { saveCalendarForm(event); return; }
   if (event.target.id !== 'newExerciseForm') return;
   event.preventDefault();
   const form = new FormData(event.target);

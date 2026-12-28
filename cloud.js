@@ -4,7 +4,7 @@ const KEY = 'sb_publishable_o-KXhnpurGOrPVKa9DIORA_BIF6WfNb';
 const SDK = 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2';
 const META_KEY = 'ironlog-cloud-v19';
 const clone = value => JSON.parse(JSON.stringify(value));
-const empty = () => ({ sessions: [], customExercises: [] });
+const empty = () => ({ sessions: [], customExercises: [], calendarEvents: [] });
 
 // JSONB may reorder object keys, so compare canonical JSON, not insertion order.
 export function canonical(value) {
@@ -50,7 +50,8 @@ function mergeList(key, base, local, remote, conflicts) {
 export function normalizeRemote(value) {
   if (value && typeof value === 'object' && !Array.isArray(value) && Object.keys(value).length === 0) return empty();
   if (!value || !Array.isArray(value.sessions) || !Array.isArray(value.customExercises)) throw new Error('Données cloud non reconnues : aucune donnée écrasée.');
-  for (const list of [value.sessions,value.customExercises]) {
+  if ('calendarEvents' in value && !Array.isArray(value.calendarEvents)) throw new Error('Calendrier cloud non reconnu : aucun écrasement.');
+  for (const list of [value.sessions,value.customExercises,...(Array.isArray(value.calendarEvents)?[value.calendarEvents]:[])]) {
     const seen = new Set();
     for (const item of list) {
       if (!item || typeof item.id !== 'string' || seen.has(item.id)) throw new Error('Données cloud non reconnues : aucun écrasement.');
@@ -65,7 +66,11 @@ export function mergeDB(base, local, remote) {
     .sort((a,b) => String(b.date).localeCompare(String(a.date)) || a.id.localeCompare(b.id));
   const customExercises = mergeList('customExercises', base.customExercises, local.customExercises, remote.customExercises, conflicts);
   const createdAt = [base.createdAt, local.createdAt, remote.createdAt].filter(Boolean).sort()[0] || new Date().toISOString();
-  const result = { sessions, customExercises, createdAt };
+  // Older clients omit the calendar field. Absence is not a deletion.
+  const calendarBase = base.calendarEvents || [];
+  const calendarEvents = mergeList('calendarEvents', calendarBase, local.calendarEvents ?? calendarBase, remote.calendarEvents ?? calendarBase, conflicts)
+    .sort((a,b)=>String(a.date).localeCompare(String(b.date))||String(a.start||'').localeCompare(String(b.start||''))||a.id.localeCompare(b.id));
+  const result = { sessions, customExercises, calendarEvents, createdAt };
   if (conflicts.size) result.syncConflicts = [...conflicts.values()].sort((a,b) => a.id.localeCompare(b.id));
   return result;
 }
