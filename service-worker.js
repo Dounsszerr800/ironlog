@@ -1,27 +1,30 @@
-const CACHE_NAME = 'ironlog-shell-v18-validation-radar-logo';
-const APP_FILES = ['./', './index.html', './styles.css', './styles.css?v=18', './app.js', './app.js?v=18', './manifest.json', './icon.svg', './icon-192.png', './icon-512.png', './apple-touch-icon.png', './ATTRIBUTION.md'];
+const CACHE_NAME = 'ironlog-shell-v19-cloud';
+const APP_FILES = ['./', './index.html', './styles.css', './styles.css?v=19', './app.js', './app.js?v=19', './cloud.js?v=19', './manifest.json', './icon.svg', './icon-192.png', './icon-512.png', './apple-touch-icon.png', './ATTRIBUTION.md'];
 
-self.addEventListener('install', (event) => {
-  event.waitUntil(caches.open(CACHE_NAME).then((cache) => cache.addAll(APP_FILES)));
-  self.skipWaiting();
+self.addEventListener('install', event => {
+  event.waitUntil(caches.open(CACHE_NAME).then(cache => cache.addAll(APP_FILES)).then(() => self.skipWaiting()));
 });
-
-self.addEventListener('activate', (event) => {
-  event.waitUntil(
-    caches.keys().then((keys) => Promise.all(keys.filter((key) => key.startsWith('ironlog-shell-') && key !== CACHE_NAME).map((key) => caches.delete(key))))
-  );
-  self.clients.claim();
+self.addEventListener('activate', event => {
+  event.waitUntil(caches.keys().then(keys => Promise.all(keys.filter(key => key.startsWith('ironlog-shell-') && key !== CACHE_NAME).map(key => caches.delete(key)))).then(() => self.clients.claim()));
 });
-
-self.addEventListener('fetch', (event) => {
-  if (event.request.method !== 'GET') return;
-  event.respondWith(
-    caches.match(event.request).then((cached) => cached || fetch(event.request).then((response) => {
-      if (response.ok && new URL(event.request.url).origin === self.location.origin) {
-        const copy = response.clone();
-        caches.open(CACHE_NAME).then((cache) => cache.put(event.request, copy));
-      }
-      return response;
-    }).catch(() => caches.match('./index.html')))
-  );
+self.addEventListener('fetch', event => {
+  const request = event.request;
+  if (request.method !== 'GET') return;
+  const url = new URL(request.url);
+  const own = url.origin === self.location.origin && url.href.startsWith(self.registration.scope);
+  // Only public static libraries/model are cached. Never intercept Supabase API or auth.
+  const staticCDN = url.hostname === 'cdn.jsdelivr.net' && (/^\/npm\/(three@|@supabase\/supabase-js@)/.test(url.pathname) || url.pathname.startsWith('/gh/Charleeh/ecorche@'));
+  if (!own && !staticCDN) return;
+  if (request.mode === 'navigate' && own) {
+    event.respondWith(fetch(request).catch(async () => (await caches.match('./index.html')) || Response.error()));
+    return;
+  }
+  event.respondWith((async () => {
+    const cache = await caches.open(CACHE_NAME);
+    const cached = await cache.match(request);
+    if (cached) return cached;
+    const response = await fetch(request);
+    if (response.ok || response.type === 'opaque') await cache.put(request,response.clone()).catch(() => {});
+    return response;
+  })());
 });

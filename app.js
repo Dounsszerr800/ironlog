@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
+import { createCloudSync } from './cloud.js?v=19';
 
 const STORAGE_KEY = 'ironlog-data-v1';
 const MUSCLES = ['Pectoraux', 'Deltoïdes', 'Coiffe des rotateurs', 'Trapèzes', 'Grands dorsaux', 'Rhomboïdes', 'Grand rond', 'Dentelé antérieur', 'Biceps', 'Triceps', 'Avant-bras', 'Mains', 'Abdominaux', 'Obliques', 'Lombaires', 'Érecteurs du rachis', 'Fessiers', 'Quadriceps', 'Adducteurs', 'Ischio-jambiers', 'Mollets', 'Tibial antérieur', 'Fibulaires', 'Pieds'];
@@ -97,6 +98,7 @@ const modalRoot = document.getElementById('modalRoot');
 function saveDB() {
   try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(db));
+    cloud.localChanged();
     return true;
   } catch (error) {
     showToast('Stockage saturé : exporte tes données.');
@@ -277,7 +279,7 @@ function renderHome() {
     <div class="card">${muscleRadar(stats,true)}<p class="muted" style="font-size:9px;margin:4px 0 0">Séries principales : 1 · muscles secondaires : 0,5. Séances validées uniquement.</p></div>
     <div class="section-head"><h2>Dernières séances</h2><button class="section-link" data-action="nav-history">Tout voir →</button></div>
     ${latest.length ? latest.map(sessionCard).join('') : emptyState('▤', 'Aucune séance pour le moment', 'Enregistre ta première séance pour commencer ton historique.', 'Créer ma première séance', 'new-session')}
-    <div class="notice" style="margin-top:17px">Tes données d'entraînement sont enregistrées sur cet appareil. Pense à faire un export depuis les paramètres pour garder une sauvegarde.</div>`;
+    <div class="notice" style="margin-top:17px">Tes données sont enregistrées sur cet appareil. Connecte ton compte dans les paramètres pour les synchroniser avec tes autres appareils.</div>`;
 }
 function renderSessions() {
   const sorted = [...db.sessions].sort((a, b) => b.date.localeCompare(a.date));
@@ -912,7 +914,7 @@ function readDraftFromDOM() {
 }
 function startNewSession() {
   editingSessionId = null;
-  draft = { id: `s-${Date.now()}`, name: 'Séance du jour', date: todayISO(), category: 'Salle', notes: '', exercises: [] };
+  draft = { id: `s-${crypto.randomUUID?.() || Date.now()+"-"+Math.random().toString(36).slice(2)}`, name: 'Séance du jour', date: todayISO(), category: 'Salle', notes: '', exercises: [] };
   currentView = 'builder';
   renderBuilder();
   window.scrollTo({ top: 0, behavior: 'instant' });
@@ -1006,9 +1008,71 @@ function openAddExercise() {
   const body = `<form id="newExerciseForm"><label class="form-label" for="newExName">Nom de l'exercice</label><input class="field" id="newExName" name="name" maxlength="50" required placeholder="Ex. Tractions prise neutre"><div class="field-row"><div><label class="form-label" for="newExCategory">Catégorie</label><select class="field" id="newExCategory" name="category"><option>Salle</option><option>Street workout</option></select></div><div><label class="form-label" for="newExMuscle">Muscle principal</label><select class="field" id="newExMuscle" name="muscle">${MUSCLES.map((muscle) => `<option>${esc(muscle)}</option>`).join('')}</select></div></div><label class="form-label" for="newExSecondary">Muscles secondaires (facultatif)</label><input class="field" id="newExSecondary" name="secondary" placeholder="Ex. Biceps, Avant-bras"><label class="form-label" for="newExEquipment">Matériel (facultatif)</label><input class="field" id="newExEquipment" name="equipment" placeholder="Ex. Barre de traction"><label class="form-label" for="newExType">Objectif (facultatif)</label><select class="field" id="newExType" name="type"><option>Force</option><option>Hypertrophie</option><option>Endurance</option><option>Explosivité</option><option>Gainage</option></select><button class="btn btn-primary btn-full" style="margin-top:16px" type="submit">Enregistrer l'exercice</button></form>`;
   openModal('Ajouter un exercice', body);
 }
+function cloudPanel() {
+  const account = cloud.user;
+  const state = cloud.state;
+  const conflictCount = (db.syncConflicts || []).length;
+  return `<section class="cloud-panel" id="cloudPanel">
+    <div class="cloud-heading"><div><h3>Synchronisation cloud</h3><span class="muted">PC et téléphone · même compte</span></div><span class="cloud-badge" id="cloudBadge" data-kind="${esc(state.kind)}">${esc(state.label)}</span></div>
+    <p id="cloudDetail" role="status">${esc(state.detail)}</p>
+    <p class="muted" id="cloudLast">${state.last ? 'Dernière synchronisation : '+esc(new Date(state.last).toLocaleString('fr-FR')) : 'Aucune synchronisation effectuée.'}</p>
+    ${account ? `<p class="cloud-account">${esc(account.email || 'Compte connecté')}</p><button class="btn btn-primary btn-full" data-action="cloud-sync" ${cloud.blocked?'disabled':''}>Synchroniser maintenant</button><button class="btn btn-quiet btn-full cloud-secondary" data-action="cloud-signout">Se déconnecter de cet appareil</button>` :
+    `<form id="cloudAuthForm">
+      <label class="form-label" for="cloudEmail">Adresse e-mail</label><input class="field" id="cloudEmail" name="email" type="email" autocomplete="email" required placeholder="ton@email.fr">
+      <label class="form-label" for="cloudPassword">Mot de passe</label><input class="field" id="cloudPassword" name="password" type="password" autocomplete="current-password" required placeholder="Ton mot de passe">
+      <div class="cloud-auth-actions"><button class="btn btn-primary" type="submit" name="mode" value="login">Se connecter</button><button class="btn btn-secondary" type="submit" name="mode" value="signup">Créer un compte</button></div>
+      <p class="muted">Utilise le même compte IRONLOG sur tes deux appareils.</p><p id="cloudAuthMessage" role="status" hidden></p>
+    </form>`}
+    ${conflictCount ? `<p class="notice">${conflictCount} version(s) alternative(s) conservée(s) dans ta sauvegarde JSON (champ syncConflicts).</p>` : ''}
+  </section>`;
+}
+function refreshCloudStatus(state) {
+  const indicator = document.getElementById('cloudStatus');
+  if (indicator) {
+    indicator.dataset.kind = state.kind;
+    indicator.querySelector('span').textContent = state.label;
+    indicator.title = state.detail;
+  }
+  const badge = document.getElementById('cloudBadge');
+  if (badge) { badge.textContent = state.label; badge.dataset.kind = state.kind; }
+  const detail = document.getElementById('cloudDetail');
+  if (detail) detail.textContent = state.detail;
+  const last = document.getElementById('cloudLast');
+  if (last) last.textContent = state.last ? 'Dernière synchronisation : '+new Date(state.last).toLocaleString('fr-FR') : 'Aucune synchronisation effectuée.';
+}
 function openSettings() {
-  const body = `<div class="settings-list"><button class="settings-row" data-action="export-data"><span><strong>Exporter mes données</strong><small>Télécharger une sauvegarde JSON.</small></span><span>↓</span></button><button class="settings-row" data-action="import-data"><span><strong>Importer une sauvegarde</strong><small>Restaurer un fichier JSON IRONLOG.</small></span><span>↑</span></button><div class="settings-row"><span><strong>Stockage local</strong><small>Les données restent sur cet appareil pour le moment.</small></span><span class="pill">LOCAL</span></div><button class="settings-row" data-action="reset-data"><span><strong style="color:#ff858b">Effacer mes données</strong><small>Supprimer séances et exercices personnalisés.</small></span><span>×</span></button></div><p class="muted" style="font-size:10px;margin:13px 0 0">L'application ne possède pas encore de compte ni de synchronisation entre appareils. Ne supprime pas les données du navigateur sans avoir exporté une sauvegarde.</p>`;
+  const body = `${cloudPanel()}<div class="settings-list"><button class="settings-row" data-action="export-data"><span><strong>Exporter mes données</strong><small>Télécharger une sauvegarde JSON.</small></span><span>↓</span></button><button class="settings-row" data-action="import-data"><span><strong>Importer une sauvegarde</strong><small>Restaurer un fichier JSON IRONLOG.</small></span><span>↑</span></button><button class="settings-row" data-action="reset-data"><span><strong style="color:#ff858b">Effacer mes données</strong><small>Supprimer séances et exercices personnalisés, y compris dans le cloud si connecté.</small></span><span>×</span></button></div><p class="muted" style="font-size:10px;margin:13px 0 0">Synchronisation automatique à chaque modification enregistrée et chaque minute pendant l’utilisation. Hors connexion, les données restent sur l'appareil et sont synchronisées au retour du réseau.</p>`;
   openModal('Paramètres', body);
+}
+async function handleCloudAuth(event) {
+  event.preventDefault();
+  const form = event.target;
+  const mode = event.submitter?.value || 'login';
+  const email = form.elements.email.value.trim();
+  const password = form.elements.password.value;
+  const message = form.querySelector('#cloudAuthMessage');
+  message.hidden = false;
+  if (mode === 'signup' && password.length < 8) { message.textContent='Choisis un mot de passe d’au moins 8 caractères.'; return; }
+  const buttons = [...form.querySelectorAll('button')]; buttons.forEach(b => b.disabled=true);
+  message.textContent='Connexion au cloud…';
+  try {
+    const result = await cloud.authenticate(mode,email,password);
+    message.textContent=result || '';
+    if (result) showToast(result);
+    form.elements.password.value='';
+    if (cloud.user && document.getElementById('cloudPanel')) openSettings();
+  } catch (error) { message.textContent=error.message; }
+  finally { buttons.forEach(b => b.disabled=false); }
+}
+async function handleCloudSync() {
+  const success = await cloud.sync();
+  if (success) showToast('Synchronisation terminée.');
+  else showToast(cloud.state.detail);
+}
+async function handleCloudSignout() {
+  if (!confirm('Te déconnecter de cet appareil ? Tes données locales seront conservées.')) return;
+  try { await cloud.signOut(); if (document.getElementById('cloudPanel')) openSettings(); showToast('Déconnecté.'); }
+  catch (error) { showToast(error.message); }
 }
 function exportData() {
   const backup = { app: 'IRONLOG', version: 1, exportedAt: new Date().toISOString(), data: db };
@@ -1027,8 +1091,8 @@ function importData(file) {
       const parsed = JSON.parse(String(reader.result));
       const imported = parsed.data || parsed;
       if (!Array.isArray(imported.sessions) || !Array.isArray(imported.customExercises)) throw new Error('Format non reconnu');
-      if (!confirm('Importer cette sauvegarde et remplacer les données présentes sur cet appareil ?')) return;
-      db = { sessions: imported.sessions, customExercises: imported.customExercises, createdAt: imported.createdAt || new Date().toISOString() };
+      if (!confirm('Importer cette sauvegarde et remplacer les données de cet appareil ? Si le compte est synchronisé, les modifications seront aussi envoyées au cloud.')) return;
+      db = { sessions: imported.sessions, customExercises: imported.customExercises, createdAt: imported.createdAt || new Date().toISOString(), ...(Array.isArray(imported.syncConflicts) ? {syncConflicts:imported.syncConflicts} : {}) };
       saveDB(); closeModal(); render(); showToast('Sauvegarde restaurée.');
     } catch (error) { showToast('Fichier invalide ou non reconnu.'); }
   };
@@ -1079,10 +1143,12 @@ document.addEventListener('click', (event) => {
   else if (action === 'delete-custom-exercise') {
     if (confirm('Supprimer cet exercice personnalisé de la bibliothèque ? Les séances déjà enregistrées seront conservées.')) { db.customExercises = db.customExercises.filter((item) => item.id !== id); saveDB(); closeModal(); render(); showToast('Exercice supprimé.'); }
   }
+  else if (action === 'cloud-sync') { handleCloudSync(); }
+  else if (action === 'cloud-signout') { handleCloudSignout(); }
   else if (action === 'export-data') { exportData(); }
   else if (action === 'import-data') { document.getElementById('importFile').click(); }
   else if (action === 'reset-data') {
-    if (confirm('Effacer toutes les séances et tous les exercices personnalisés de cet appareil ? Cette action est irréversible sans sauvegarde.')) { db = emptyDB(); saveDB(); closeModal(); render(); showToast('Données effacées.'); }
+    if (confirm('Effacer toutes les séances et tous les exercices personnalisés ? Si cet appareil est lié au cloud, les suppressions seront synchronisées. Exporte une sauvegarde avant de continuer.')) { db = emptyDB(); saveDB(); closeModal(); render(); showToast('Données effacées.'); }
   }
 });
 
@@ -1108,23 +1174,41 @@ document.addEventListener('change', (event) => {
   if (event.target.id === 'importFile') { importData(event.target.files?.[0]); event.target.value = ''; }
 });
 document.addEventListener('submit', (event) => {
+  if (event.target.id === 'cloudAuthForm') { handleCloudAuth(event); return; }
   if (event.target.id !== 'newExerciseForm') return;
   event.preventDefault();
   const form = new FormData(event.target);
   const name = String(form.get('name') || '').trim();
   if (!name) return;
   const secondary = String(form.get('secondary') || '').split(',').map((item) => item.trim()).filter((item) => MUSCLES.includes(item));
-  const newExercise = { id: `custom-${Date.now()}`, name, category: String(form.get('category')), muscle: String(form.get('muscle')), secondary, equipment: String(form.get('equipment') || 'Non précisé'), type: String(form.get('type') || 'Force'), custom: true };
+  const newExercise = { id: `custom-${crypto.randomUUID?.() || Date.now()+"-"+Math.random().toString(36).slice(2)}`, name, category: String(form.get('category')), muscle: String(form.get('muscle')), secondary, equipment: String(form.get('equipment') || 'Non précisé'), type: String(form.get('type') || 'Force'), custom: true };
   if (allExercises().some((item) => item.name.toLocaleLowerCase('fr') === name.toLocaleLowerCase('fr'))) { showToast('Cet exercice existe déjà.'); return; }
   db.customExercises.push(newExercise); saveDB(); closeModal();
   if (draft) { addExerciseToDraft(newExercise.id); renderBuilder(); } else { setView('exercices'); }
   showToast('Exercice ajouté à ta bibliothèque.');
 });
 
+const cloud = createCloudSync({
+  getData: () => db,
+  applyData: (next) => {
+    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(next)); }
+    catch (error) { showToast('Stockage local saturé : exporte tes données.'); return false; }
+    db = next;
+    // Do not replace the in-progress builder or destroy typed input during a sync.
+    if (currentView !== 'builder') render();
+    return true;
+  },
+  onStatus: refreshCloudStatus,
+  onAccount: () => { if (document.getElementById('cloudPanel')) openSettings(); },
+  onNotice: showToast
+});
+refreshCloudStatus(cloud.state);
+cloud.init();
+
 document.getElementById('settingsBtn').addEventListener('click', openSettings);
 
 if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
-  window.addEventListener('load', () => navigator.serviceWorker.register('./service-worker.js').catch((error) => console.warn('Service worker non enregistré :', error)));
+  window.addEventListener('load', () => navigator.serviceWorker.register('./service-worker.js', {updateViaCache:'none'}).catch((error) => console.warn('Service worker non enregistré :', error)));
 }
 
 render();

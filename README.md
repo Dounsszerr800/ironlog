@@ -40,4 +40,29 @@ V17 : le bouton de fin valide la séance et actualise les muscles sollicités. L
 - Graphique mensuel du nombre de séries sur l'écran Records.
 - Logo IRONLOG redessiné en SVG.
 
-La synchronisation cloud PC/téléphone n'est pas activée dans cette archive : elle nécessite un projet backend et une configuration propre à ton compte (URL publique du projet et clé anon), ainsi qu'un système de connexion. Aucune clé secrète n'est intégrée au code.
+Dans la V18, la synchronisation cloud PC/téléphone n'était pas activée : elle nécessite un projet backend et une configuration propre à ton compte (URL publique du projet et clé anon), ainsi qu'un système de connexion. Aucune clé secrète n'est intégrée au code.
+
+## V19 — synchronisation cloud PC / téléphone
+Le projet Supabase personnel IRONLOG est préconfiguré avec son URL publique et sa clé publishable. Aucun mot de passe ni clé d’administration n’est incorporé.
+
+### Installer
+1. Avant la mise à jour, exporte tes données depuis ⚙ Paramètres sur chaque appareil si tu as des séances importantes.
+2. Dans Supabase → Authentication → URL Configuration, configure Site URL :
+   https://dounsszerr800.github.io/ironlog/
+   Ajoute également cette URL exacte dans Redirect URLs et enregistre.
+3. Décompresse l’archive V19. Dans GitHub, ouvre Dounsszerr800/ironlog → Add file → Upload files. Dépose tous les fichiers décompressés à la racine du dépôt (pas le ZIP, pas le dossier parent) et valide le commit. L’URL GitHub Pages reste inchangée.
+4. Attends que GitHub Pages ait publié la mise à jour. Ouvre puis actualise l’application sur le PC. Si la V18 reste visible, ferme puis rouvre l’application et actualise de nouveau, sans effacer le stockage.
+5. Ouvre ⚙ Paramètres → Synchronisation cloud. Crée un compte IRONLOG (adresse e-mail et mot de passe), confirme l’e-mail si demandé, puis connecte-toi.
+6. Sur le PC, attends l’indication SYNCHRONISÉ. Ouvre l’application sur le téléphone, actualise-la, et connecte-toi avec exactement le même compte. Ne crée pas un deuxième compte.
+7. Test : enregistre une modification sur l’un des appareils puis regarde l’autre (bouton Synchroniser maintenant ou attendre jusqu’à environ une minute tant que l’app est ouverte).
+
+### Comportement
+- Les séances enregistrées, brouillons sauvegardés et exercices personnalisés sont synchronisés. Les records et muscles se recalculent à partir des séances validées.
+- Envoi après modification (court délai) et lecture cloud toutes les 60 secondes lorsque l’application est visible, à l’ouverture, au retour au premier plan et à la reconnexion réseau.
+- Quand l’application est fermée, le cloud conserve les données déjà envoyées mais l’application ne travaille pas en arrière-plan.
+- Les données hors ligne sont conservées dans le stockage local. Le rechargement complet hors ligne dépend aussi du cache PWA et des bibliothèques externes précédemment chargées.
+- Les sessions ayant des identifiants distincts sont fusionnées. En cas de modifications simultanées d’une même séance, la version la plus récente est privilégiée et l’autre est conservée dans le champ syncConflicts d’un export JSON. Une modification concurrente avec une suppression conserve la version modifiée.
+- Une fois liée à un compte, cette copie locale ne peut pas être envoyée vers un autre compte par inadvertance. La déconnexion ne supprime pas les données locales.
+- La table ironlog_data doit avoir les règles RLS par utilisateur configurées dans Supabase. L’accès aux données cloud d’autrui est interdit par ces règles.
+- L’export JSON indépendant reste conseillé avant une suppression, un import ou une mise à jour.
+- Vérification : syntaxe JavaScript et tests de synchronisation simulée (fusion, suppression, conflits, nouvelle tentative concurrente, réception, modifications pendant le réseau et séparation des comptes). Le test réel de connexion/synchronisation nécessite ton compte et le déploiement GitHub.
