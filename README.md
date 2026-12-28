@@ -1,3 +1,9 @@
+# IRONLOG V26 — Football et Cheerleading
+
+Deux activités supplémentaires dans le calendrier : Football et Cheerleading. Programmation, répétition, validation et synchronisation fonctionnent comme pour les autres sports. Aucun changement de Supabase ni du calcul musculaire. Décompresser puis publier tous les fichiers sur le dépôt existant et actualiser les deux appareils.
+
+---
+
 # IRONLOG V25 — Calendrier d'entraînement
 
 ## Nouveautés

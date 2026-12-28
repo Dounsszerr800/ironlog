@@ -384,7 +384,7 @@ function statCard(label,value,detail) {
 }
 // V25 — personal calendar: planned and manually logged activities are separate
 // from workout sets. Existing validated workouts appear automatically.
-const CALENDAR_TYPES=['Salle','Street workout','Mixte','MMA','Grappling','Lutte','Boxe','Kick-boxing','Cardio','Autre'];
+const CALENDAR_TYPES=['Salle','Street workout','Mixte','MMA','Grappling','Lutte','Boxe','Kick-boxing','Football','Cheerleading','Cardio','Autre'];
 const CALENDAR_LIFT_TYPES=new Set(['Salle','Street workout','Mixte']);
 let calendarDate=todayISO();
 let calendarMonth=calendarDate.slice(0,7);
