@@ -1065,13 +1065,13 @@ function exerciseOptions(category, selectedId = '') {
   return '<option value="">Choisir un mouvement…</option>' + options.join('');
 }
 function circuitMode(){return draft?.category==='Street workout' && draft.mode==='circuit';}
-function newCircuit(){return {id:crypto.randomUUID?.()||String(Date.now()),rounds:1,restExercise:0,restRound:0};}
+function newCircuit(){return {id:crypto.randomUUID?.()||String(Date.now()),rounds:1,restRound:0};}
 function circuitPanel(){
  return `<div class="card"><label class="form-label">Mode d’entraînement</label><div class="field-row"><button class="btn ${circuitMode()?'btn-secondary':'btn-primary'}" data-action="mode-normal">Normal</button><button class="btn ${circuitMode()?'btn-primary':'btn-secondary'}" data-action="mode-circuit">Circuit</button></div></div>`;
 }
 function circuitHTML(c){
  const items=draft.exercises.map((x,i)=>({x,i})).filter(({x})=>x.circuitId===c.id);
- return `<div class="card" style="margin-bottom:12px"><div class="builder-head"><strong>Circuit ${draft.circuits.indexOf(c)+1}</strong><button class="btn btn-danger btn-small" data-action="circuit-delete" data-id="${esc(c.id)}">Retirer</button></div><div class="field-row"><div><label class="form-label">Tours</label><input class="field" type="number" min="1" max="30" data-circuit-field="rounds" data-id="${esc(c.id)}" value="${c.rounds}"></div><div><label class="form-label">Repos entre exercices (s)</label><input class="field" type="number" min="0" max="3600" data-circuit-field="restExercise" data-id="${esc(c.id)}" value="${c.restExercise}"></div><div><label class="form-label">Repos entre tours (s)</label><input class="field" type="number" min="0" max="3600" data-circuit-field="restRound" data-id="${esc(c.id)}" value="${c.restRound}"></div></div>${items.map(({x,i})=>`<div class="builder-exercise"><div class="builder-head"><strong>${esc(x.name)}</strong><div><button class="btn btn-secondary btn-small" data-action="circuit-up" data-exercise-index="${i}">↑</button><button class="btn btn-secondary btn-small" data-action="circuit-down" data-exercise-index="${i}">↓</button><button class="btn btn-danger btn-small" data-action="remove-exercise" data-exercise-index="${i}">×</button></div></div>${x.sets.map((set,j)=>`<div class="field-row" style="align-items:center;margin:8px 0"><span>Tour ${j+1}</span><input class="field" type="number" min="0" placeholder="Reps" aria-label="Répétitions" data-set-input="reps" data-exercise-index="${i}" data-set-index="${j}" value="${esc(set.reps??'')}"><input class="field" type="number" min="0" placeholder="Sec." aria-label="Durée en secondes" data-set-input="seconds" data-exercise-index="${i}" data-set-index="${j}" value="${esc(set.seconds??'')}"><label><input type="checkbox" data-circuit-done="1" data-exercise-index="${i}" data-set-index="${j}" ${set.done?'checked':''}> Fait</label></div>`).join('')}</div>`).join('')}<div class="add-exercise-row"><select class="field" id="picker-${esc(c.id)}">${exerciseOptions('Street workout')}</select><button class="btn btn-secondary" data-action="circuit-add-exercise" data-id="${esc(c.id)}">Ajouter</button></div></div>`;
+ return `<div class="card" style="margin-bottom:12px"><div class="builder-head"><strong>Circuit ${draft.circuits.indexOf(c)+1}</strong><button class="btn btn-danger btn-small" data-action="circuit-delete" data-id="${esc(c.id)}">Retirer</button></div><div class="field-row"><div><label class="form-label">Nombre de tours</label><input class="field" type="number" min="1" max="30" data-circuit-field="rounds" data-id="${esc(c.id)}" value="${c.rounds}"></div><div><label class="form-label">Repos entre tours (s)</label><input class="field" type="number" min="0" max="3600" data-circuit-field="restRound" data-id="${esc(c.id)}" value="${c.restRound}"></div></div>${items.map(({x,i})=>`<div class="builder-exercise"><div class="builder-head"><strong>${esc(x.name)}</strong><div><button class="btn btn-secondary btn-small" data-action="circuit-up" data-exercise-index="${i}">↑</button><button class="btn btn-secondary btn-small" data-action="circuit-down" data-exercise-index="${i}">↓</button><button class="btn btn-danger btn-small" data-action="remove-exercise" data-exercise-index="${i}">×</button></div></div><div class="field-row" style="align-items:center;margin:8px 0"><span>Répétitions par tour</span><input class="field" type="number" min="1" placeholder="Reps" aria-label="Répétitions par tour" data-set-input="reps" data-exercise-index="${i}" data-set-index="0" value="${esc(x.sets[0]?.reps??'')}"></div></div>`).join('')}<div class="add-exercise-row"><select class="field" id="picker-${esc(c.id)}">${exerciseOptions('Street workout')}</select><button class="btn btn-secondary" data-action="circuit-add-exercise" data-id="${esc(c.id)}">Ajouter</button></div></div>`;
 }
 function changeDraftCategory(category) {
   if (!draft || !CALENDAR_LIFT_TYPES.has(category)) return;
@@ -1086,7 +1086,7 @@ function renderBuilder() {
   stopChronoRefresh();
   document.querySelectorAll('.nav-item').forEach((button) => button.classList.remove('active'));
   const options = exerciseOptions(draft.category);
-  app.innerHTML = `<div class="page-title-row"><div><div class="eyebrow">${editingSessionId ? 'MODIFIER L’ENTRAÎNEMENT' : 'NOUVEL ENTRAÎNEMENT'}</div><h1>${editingSessionId ? 'Modifier la séance' : 'Créer une séance'}</h1><p class="page-subtitle">Renseigne chaque série au fur et à mesure.</p></div><button class="back-btn" data-action="cancel-builder" aria-label="Retour">×</button></div>
+  app.innerHTML = `<div class="page-title-row"><div><div class="eyebrow">${editingSessionId ? 'MODIFIER L’ENTRAÎNEMENT' : 'NOUVEL ENTRAÎNEMENT'}</div><h1>${editingSessionId ? 'Modifier la séance' : 'Créer une séance'}</h1><p class="page-subtitle">${circuitMode()?'Configure les exercices une seule fois, puis indique le nombre de tours.':'Renseigne chaque série au fur et à mesure.'}</p></div><button class="back-btn" data-action="cancel-builder" aria-label="Retour">×</button></div>
     <div class="card"><label class="form-label" for="draftName">Nom de la séance</label><input id="draftName" class="field" maxlength="55" value="${esc(draft.name)}" placeholder="Ex. Haut du corps"><div class="field-row"><div><label class="form-label" for="draftDate">Date</label><input id="draftDate" class="field" type="date" value="${esc(draft.date)}"></div><div><label class="form-label" for="draftCategory">Type</label><select id="draftCategory" class="field"><option ${draft.category==='Salle'?'selected':''}>Salle</option><option ${draft.category==='Street workout'?'selected':''}>Street workout</option><option ${draft.category==='Mixte'?'selected':''}>Mixte</option></select></div></div></div>
     ${draft.category==='Street workout'?circuitPanel():''}
     ${circuitMode()?`${draft.circuits.map(circuitHTML).join('')}<button class="btn btn-secondary btn-full" data-action="circuit-add">＋ Ajouter un circuit</button>`:`<div class="section-head"><h2>Exercices et séries</h2><span class="muted" style="font-size:10px">${draft.exercises.length} ajouté${draft.exercises.length>1?'s':''}</span></div>
@@ -1114,10 +1114,11 @@ function saveSession() {
   const cleanName = (draft.name || '').trim();
   if (!cleanName) { showToast('Ajoute un nom à ta séance.'); return; }
   if (!draft.date) { showToast('Choisis une date.'); return; }
-  const exercises = draft.exercises.map((item) => ({ ...item, sets: item.sets.map((set,j) => ({ weight: Math.max(0, Number(set.weight) || 0), reps: Math.max(0, Math.floor(Number(set.reps) || 0)), ...(circuitMode()?{seconds:Math.max(0,Math.floor(Number(set.seconds)||0)),done:!!set.done,round:j+1}:{}) })).filter((set) => circuitMode()?set.done&&(set.reps>0||set.seconds>0):set.reps>0) })).filter((item) => item.sets.length);
+  if(circuitMode() && draft.exercises.some(x=>!(Number(x.sets[0]?.reps)>0))){showToast('Renseigne les répétitions de chaque exercice.');return;}
+  const exercises = draft.exercises.map(item=>({...item,sets:circuitMode()?Array.from({length:draft.circuits.find(c=>c.id===item.circuitId)?.rounds||1},(_,j)=>({weight:0,reps:Math.floor(Number(item.sets[0].reps)),round:j+1})):item.sets.map(set=>({weight:Math.max(0,Number(set.weight)||0),reps:Math.max(0,Math.floor(Number(set.reps)||0))})).filter(set=>set.reps>0)})).filter(item=>item.sets.length);
   if (!exercises.length) { showToast('Ajoute au moins un exercice avec une série complétée.'); return; }
   const previous = db.sessions.find((item) => item.id === draft.id);
-  const session = { id: draft.id, name: cleanName, date: draft.date, category: draft.category, notes: (draft.notes || '').trim(), exercises, ...(circuitMode()?{mode:"circuit",circuits:draft.circuits,circuitPlan:structuredClone(draft.exercises)}:{}), ...(draft.calendarEventId ? {calendarEventId:draft.calendarEventId} : {}), completed: false, createdAt: previous?.createdAt || new Date().toISOString(), updatedAt: new Date().toISOString() };
+  const session = { id: draft.id, name: cleanName, date: draft.date, category: draft.category, notes: (draft.notes || '').trim(), exercises, ...(circuitMode()?{mode:"circuit",circuitVersion:2,circuits:draft.circuits,circuitPlan:structuredClone(draft.exercises)}:{}), ...(draft.calendarEventId ? {calendarEventId:draft.calendarEventId} : {}), completed: false, createdAt: previous?.createdAt || new Date().toISOString(), updatedAt: new Date().toISOString() };
   if (previous) db.sessions = db.sessions.map((item) => item.id === session.id ? session : item);
   else db.sessions.push(session);
   db.sessions.sort((a,b) => b.date.localeCompare(a.date));
@@ -1162,6 +1163,10 @@ function editSession(id) {
 function validateSession(id) {
   const session = db.sessions.find((item) => item.id === id);
   if (!session) return;
+  if(session.mode==='circuit' && session.circuitVersion===2){
+    const counts={};for(const c of session.circuits){const v=prompt('Tours réalisés — Circuit '+(session.circuits.indexOf(c)+1)+' (sur '+c.rounds+')',String(c.rounds));if(v===null)return;const n=Number(v);if(!Number.isInteger(n)||n<0||n>c.rounds){showToast('Nombre de tours invalide.');return;}counts[c.id]=n;}
+    const items=session.circuitPlan.map(x=>({...x,sets:Array.from({length:counts[x.circuitId]||0},(_,j)=>({weight:0,reps:Math.floor(Number(x.sets[0].reps)),round:j+1}))})).filter(x=>x.sets.length);if(!items.length){showToast('Aucun tour réalisé.');return;}session.exercises=items;
+  }
   session.completed = true; session.completedAt = new Date().toISOString(); session.updatedAt = new Date().toISOString();
   saveDB(); closeModal(); render(); showToast('Séance validée : muscles et records actualisés.');
 }
@@ -1346,7 +1351,7 @@ document.addEventListener('click', (event) => {
   }
   else if(action==='circuit-add'){readDraftFromDOM();draft.circuits.push(newCircuit());renderBuilder();}
   else if(action==='circuit-delete'){readDraftFromDOM();if(!confirm('Retirer ce circuit ?'))return;draft.circuits=draft.circuits.filter(c=>c.id!==id);draft.exercises=draft.exercises.filter(x=>x.circuitId!==id);renderBuilder();}
-  else if(action==='circuit-add-exercise'){readDraftFromDOM();const c=draft.circuits.find(c=>c.id===id);const ex=allExercises().find(x=>x.id===document.getElementById('picker-'+id)?.value&&x.category==='Street workout');if(!c||!ex)return;draft.exercises.push({exerciseId:ex.id,name:ex.name,category:ex.category,muscle:ex.muscle,secondary:[...(ex.secondary||[])],circuitId:id,sets:Array.from({length:c.rounds},()=>({weight:0,reps:'',seconds:'',done:false}))});renderBuilder();}
+  else if(action==='circuit-add-exercise'){readDraftFromDOM();const c=draft.circuits.find(c=>c.id===id);const ex=allExercises().find(x=>x.id===document.getElementById('picker-'+id)?.value&&x.category==='Street workout');if(!c||!ex)return;draft.exercises.push({exerciseId:ex.id,name:ex.name,category:ex.category,muscle:ex.muscle,secondary:[...(ex.secondary||[])],circuitId:id,sets:[{weight:0,reps:''}]});renderBuilder();}
   else if(action==='circuit-up'||action==='circuit-down'){readDraftFromDOM();const i=+control.dataset.exerciseIndex;const x=draft.exercises[i];const indices=draft.exercises.map((e,j)=>e.circuitId===x.circuitId?j:-1).filter(j=>j>=0);const j=indices[indices.indexOf(i)+(action==='circuit-up'?-1:1)];if(j!==undefined)[draft.exercises[i],draft.exercises[j]]=[draft.exercises[j],draft.exercises[i]];renderBuilder();}
   else if (action === 'builder-add') {
     readDraftFromDOM(); const picker = document.getElementById('exercisePicker');
@@ -1401,7 +1406,7 @@ document.addEventListener('change', (event) => {
   if (event.target.id === 'draftDate' && draft) draft.date = event.target.value;
   if(event.target.dataset.circuitField && circuitMode()){
     readDraftFromDOM();const c=draft.circuits.find(c=>c.id===event.target.dataset.id);if(!c)return;const field=event.target.dataset.circuitField;const n=Math.max(field==='rounds'?1:0,Math.min(field==='rounds'?30:3600,Math.floor(Number(event.target.value)||0)));
-    if(field==='rounds'){if(n<c.rounds&&!confirm('Supprimer les derniers tours ?')){renderBuilder();return;}for(const x of draft.exercises.filter(x=>x.circuitId===c.id)){x.sets=x.sets.slice(0,n);while(x.sets.length<n)x.sets.push({weight:0,reps:'',seconds:'',done:false});}}c[field]=n;renderBuilder();return;
+    c[field]=n;event.target.value=n;return;
   }
   if (event.target.id === 'draftCategory') changeDraftCategory(event.target.value);
   if (event.target.id === 'importFile') { importData(event.target.files?.[0]); event.target.value = ''; }
