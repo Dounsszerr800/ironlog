@@ -1428,7 +1428,7 @@ function refreshCloudStatus(state) {
   if (last) last.textContent = state.last ? 'Dernière synchronisation : '+new Date(state.last).toLocaleString('fr-FR') : 'Aucune synchronisation effectuée.';
 }
 function openSettings() {
-  const body = `${cloudPanel()}<div class="settings-list"><button class="settings-row" data-action="export-data"><span><strong>Exporter mes données</strong><small>Télécharger une sauvegarde JSON.</small></span><span>↓</span></button><button class="settings-row" data-action="import-data"><span><strong>Importer une sauvegarde</strong><small>Restaurer un fichier JSON IRONLOG.</small></span><span>↑</span></button><button class="settings-row" data-action="reset-data"><span><strong style="color:#ff858b">Effacer mes données</strong><small>Supprimer séances, calendrier et exercices personnalisés, y compris dans le cloud si connecté.</small></span><span>×</span></button></div><p class="muted" style="font-size:10px;margin:13px 0 0">Synchronisation automatique à chaque modification enregistrée et chaque minute pendant l’utilisation. Hors connexion, les données restent sur l'appareil et sont synchronisées au retour du réseau.</p>`;
+  const body = `${cloudPanel()}<p class="muted" style="font-size:10px;margin:13px 0 0">Synchronisation automatique à chaque modification enregistrée et chaque minute pendant l’utilisation. Hors connexion, les données restent sur l'appareil et sont synchronisées au retour du réseau.</p>`;
   openModal('Paramètres', body);
 }
 async function handleCloudAuth(event) {
