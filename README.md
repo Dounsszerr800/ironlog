@@ -1,28 +1,36 @@
-# IRONLOG V39 — Cartes musculaires en 3D
+# IRONLOG V45
 
-## Publication GitHub Pages
+## Installation
 
-Décompresser l'archive et transférer son contenu à la racine du dépôt. Remplacer les fichiers existants. Vérifier en particulier la présence de ink39.js, iron-M-v37.glb et iron-F-v37.glb à côté de index.html, app.js, bootstrap.js, styles.css et service-worker.js.
+1. Décompresse l’archive. Dans le dépôt GitHub de ton application, ouvre **Add file → Upload files**.
+2. Glisse tous les fichiers décompressés à la racine du dépôt, au même niveau que le fichier index.html. Vérifie que nutrition.js et muscles-v45.webp sont présents.
+3. Clique sur **Commit changes**. Attends que GitHub Pages termine la publication.
+4. Ferme les anciennes pages d’IRONLOG sur tes appareils et rouvre l’application sur le téléphone et le PC. Vérifie que la carte **Nutrition** apparaît au-dessus du chronomètre sur les deux appareils avant la première saisie. Garde tes données de navigation.
 
-Valider avec Commit changes et attendre la fin du déploiement. Rouvrir l'application ou actualiser la page. La mention IRONLOG · V39 apparaît en haut de la carte. Ne pas effacer les données du navigateur. Les anciens fichiers du modèle ne sont plus utilisés. Aucune opération sur Supabase n’est requise.
+Le journal utilise la synchronisation déjà configurée. Aucune nouvelle table à créer dans Supabase.
 
-## Utilisation
+## Nutrition
 
-Dans les paramètres, choisir Homme ou Femme et ouvrir Muscles. Une seule silhouette apparaît sur tous les écrans. Glisser horizontalement pour tourner à 360°. La flèche recentre le modèle.
+La carte de l’accueil additionne les calories en kcal, les protéines en grammes et l’eau en litres. Les quantités sont calculées à partir de tes saisies.
 
-Le groupe sélectionné apparaît en vert. Quand tu choisis un autre muscle, le précédent retrouve sa couleur de la semaine.
+- **+ Aliment** ouvre la fiche. Recopie les calories et protéines pour 100 g, 100 ml ou une portion, puis indique la quantité consommée. Si les valeurs correspondent au produit cru, utilise le poids cru.
+- Pour un repas dont tu connais déjà les totaux, sélectionne **1 portion** et indique **1** comme quantité. Tu peux aussi ajouter séparément ses ingrédients.
+- Les aliments récents apparaissent quand tu rouvres la fiche. Tape une partie du nom pour les retrouver. Touche celui de ton choix et adapte la quantité.
+- **+ 250 ml** enregistre un verre. La flèche à droite ouvre les autres volumes. Tu peux saisir des ml, des cl ou des litres, avec une virgule ou un point. Seules les saisies d’eau alimentent le compteur d’eau.
+- **Journal** affiche les entrées du jour. Touche une ligne pour la modifier ou la supprimer.
+- **Historique** permet de choisir une journée passée et d’y ajouter un oubli. Les flèches changent le jour affiché. Les compteurs du jour repartent à zéro à minuit, heure locale. Une fiche ouverte avant minuit garde la date affichée sur la fiche.
 
-Chaque groupe associe ses deux côtés à une seule sélection. Les 12 groupes sont sélectionnables, dont les fessiers. Les fessiers suivent le volume enregistré sans ouvrir de fiche.
+Les totaux sont arrondis après addition. Les calories et les protéines s’affichent avec une décimale au maximum. L’eau est enregistrée au millilitre près.
 
-La couleur de chaque groupe suit le volume de la semaine validé depuis lundi. Une série principale compte pour une unité et une série secondaire pour une demi-unité.
+## Sauvegarde
 
-- Gris pour zéro ou une zone sans suivi.
-- Ocre au-dessus de zéro et sous deux séries équivalentes.
-- Jaune pour deux à moins de cinq séries équivalentes.
-- Rouge corail à partir de cinq séries équivalentes.
+Les entrées sont stockées dans le navigateur de cet appareil, comme les séances. Elles restent sur l’appareil après une déconnexion. Utilise ton propre profil de navigateur si tu partages l’appareil.
 
-Les silhouettes sont des schémas sportifs stylisés. Les couleurs ne constituent ni un objectif de volume ni une mesure de la récupération.
+Avec le même compte IRONLOG, l’application synchronise les entrées à chaque enregistrement et vérifie les changements toutes les minutes lorsqu’elle est visible. Après une saisie hors ligne, rouvre l’application avec du réseau et vérifie l’indicateur de synchronisation. Les anciennes versions de l’application ne connaissent pas ce journal.
 
-V40 : ajout des fessiers au radar et à la sélection, six exercices supplémentaires. Géométrie 3D inchangée.
+## Exercices et circuits
 
-V43 : 32 nouveaux exercices, variantes de dips. Les séances anciennes conservent leurs données musculaires enregistrées.
+- Les miniatures à droite des exercices montrent le muscle principal en vert. Elles suivent le modèle choisi dans les paramètres. Les exercices personnalisés sans zone correspondante sur la carte gardent leur libellé.
+- Dans une séance **Street workout → Circuit**, choisis le nombre de tours, le repos en secondes et les répétitions. Touche **+ Lest** uniquement pour les mouvements lestés. Une valeur vide ou nulle ne rajoute aucune charge. Le poids s’applique à chaque tour effectué.
+- Enregistrer crée un brouillon. Valider détermine les tours réalisés et met à jour les records et les muscles.
+- L’onglet **Muscles** garde ses 12 groupes et le modèle à faire tourner à 360°. La couleur hebdomadaire dépend des séries des séances validées depuis lundi. Les miniatures du catalogue restent indépendantes de ce bilan.

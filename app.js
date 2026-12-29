@@ -1,6 +1,7 @@
 import { inkPanel, inkShell } from './ink39.js';
 import { initIronSelects } from './select-ui.js?v=28';
-import { createCloudSync } from './cloud.js?v=40';
+import { createCloudSync } from './cloud.js?v=45';
+import { createNutrition, validJournal } from './nutrition.js?v=45';
 import { createSpotifyPanel } from './spotify.js?v=24';
 
 const STORAGE_KEY = 'ironlog-data-v1';
@@ -103,11 +104,11 @@ const DEFAULT_EXERCISES = [
   {"id": "shoulder-press", "name": "Développé épaules machine", "category": "Salle", "muscle": "Deltoïdes", "secondary": ["Triceps"], "equipment": "Machine", "type": "Renforcement"}
 ];
 
-function emptyDB() { return { sessions: [], customExercises: [], calendarEvents: [], createdAt: new Date().toISOString() }; }
+function emptyDB() { return { sessions: [], customExercises: [], calendarEvents: [], nutrition: [], createdAt: new Date().toISOString() }; }
 function loadDB() {
   try {
     const parsed = JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null');
-    if (parsed && Array.isArray(parsed.sessions) && Array.isArray(parsed.customExercises)) return { ...parsed, calendarEvents: Array.isArray(parsed.calendarEvents)?parsed.calendarEvents:[] };
+    if (parsed && Array.isArray(parsed.sessions) && Array.isArray(parsed.customExercises)) return { ...parsed, nutrition: validJournal(parsed.nutrition)?parsed.nutrition:undefined, calendarEvents: Array.isArray(parsed.calendarEvents)?parsed.calendarEvents:[] };
   } catch (error) { console.warn('Données IRONLOG illisibles :', error); }
   return emptyDB();
 }
@@ -343,6 +344,7 @@ function showToast(message) {
 }
 function setView(view) {
   if (currentView !== view) spotify.collapse();
+  if (view === 'accueil') nutrition.reset();
   currentView = view;
   document.querySelectorAll('.nav-item').forEach((button) => button.classList.toggle('active', button.dataset.view === view));
   render();
@@ -598,6 +600,7 @@ function renderHome() {
   const latest = [...db.sessions].sort((a,b)=>b.date.localeCompare(a.date)||String(b.updatedAt||'').localeCompare(String(a.updatedAt||''))).slice(0,3);
   const drafts = db.sessions.filter(x=>!isValidatedSession(x)).length;
   return `<div class="dashboard-title"><div><p class="date-line">${new Date().toLocaleDateString('fr-FR',{weekday:'long',day:'numeric',month:'long'})}</p><h1>Accueil</h1></div></div>
+    ${nutrition.render()}
     ${renderChrono()}
     ${spotify.renderCard()}
     ${calendarHomeCard()}
@@ -624,6 +627,14 @@ function renderSessions() {
     <div class="session-filters" role="group" aria-label="Filtrer les séances">${filters.map(([key,label,count])=>`<button class="filter-chip ${sessionFilter===key?'active':''}" data-action="session-filter" data-filter="${key}" aria-pressed="${sessionFilter===key}">${label}<span>${count}</span></button>`).join('')}</div>
     ${visible.length?visible.map(sessionCard).join(''):emptyState('▤',sessionFilter==='draft'?'Aucun brouillon':sessionFilter==='validated'?'Aucune séance validée':'Aucune séance','Les séances enregistrées apparaîtront ici.',sessionFilter==='all'?'Créer une séance':null,'new-session')}`;
 }
+// The compact atlas is rendered from the two IRONLOG GLBs, in MUSCLE_VIEW_GROUPS order.
+// A single shared image keeps the exercise list independent of WebGL and the network.
+function muscleThumbnail(muscle) {
+  const idx=MUSCLE_VIEW_GROUPS.findIndex(g=>g.key===muscle || g.sources.includes(muscle));
+  if(idx<0) return '';
+  const row=Math.floor(idx/6)+(db.anatomyPreference?.model==='female'?2:0);
+  return `<span aria-hidden="true" class="muscle-thumb" style="background-position:${idx%6*20}% ${row*100/3}%"></span>`;
+}
 function renderExercisesList() {
   const host = document.getElementById('exerciseList');
   if (!host) return;
@@ -635,11 +646,11 @@ function renderExercisesList() {
   }).sort((a, b) => a.name.localeCompare(b.name, 'fr'));
   host.innerHTML = exercises.length ? exercises.map((exercise) => {
     const best = exerciseBest(exercise.id);
-    return `<button class="exercise-card" data-action="exercise-detail" data-id="${esc(exercise.id)}" style="width:100%;text-align:left;color:inherit"><span class="exercise-symbol">${exercise.category === 'Salle' ? '⌁' : '↟'}</span><span class="exercise-main"><h3>${esc(exercise.name)}</h3><p>${esc(exercise.muscle)} · ${esc(exercise.category)}${best ? ` · record ${best.weight} kg × ${best.reps}` : ''}</p></span><span class="exercise-chevron">›</span></button>`;
+    return `<button class="exercise-card" data-action="exercise-detail" data-id="${esc(exercise.id)}" style="width:100%;text-align:left;color:inherit"><span class="exercise-symbol">${exercise.category === 'Salle' ? '⌁' : '↟'}</span><span class="exercise-main"><h3>${esc(exercise.name)}</h3><p>${esc(exercise.muscle)} · ${esc(exercise.category)}${best ? ` · record ${best.weight} kg × ${best.reps}` : ''}</p></span>${muscleThumbnail(exercise.muscle)}<span class="exercise-chevron">›</span></button>`;
   }).join('') : emptyState('⌕', 'Aucun exercice trouvé', 'Essaie un autre mot-clé ou ajoute ton propre exercice.', 'Ajouter un exercice', 'add-exercise');
 }
 function renderExercises() {
-  return `<div class="page-title-row dashboard-title"><div><h1>Exercices</h1><p class="page-subtitle">Tes mouvements de salle et de street.</p></div><button class="btn btn-primary btn-small" data-action="add-exercise">＋ Ajouter</button></div>
+  return `<div class="page-title-row dashboard-title"><div><h1>Exercices</h1><p class="page-subtitle">Le muscle principal apparaît en vert.</p></div><button class="btn btn-primary btn-small" data-action="add-exercise">＋ Ajouter</button></div>
     <label class="search-box"><span>⌕</span><input id="exerciseSearch" type="search" placeholder="Rechercher un exercice ou un muscle…" value="${esc(exerciseQuery)}" autocomplete="off"></label>
     <div class="filter-row"><button class="filter-chip ${exerciseFilter==='Tous'?'active':''}" data-action="exercise-filter" data-filter="Tous">Tous</button><button class="filter-chip ${exerciseFilter==='Salle'?'active':''}" data-action="exercise-filter" data-filter="Salle">Salle</button><button class="filter-chip ${exerciseFilter==='Street workout'?'active':''}" data-action="exercise-filter" data-filter="Street workout">Street workout</button></div>
     <div class="section-head"><h2>Catalogue</h2><span class="muted" style="font-size:10px">${allExercises().length} mouvements</span></div><div id="exerciseList"></div>`;
@@ -741,7 +752,7 @@ function renderMuscles() {
     <div class="stats-grid muscle-summary-grid"><div class="stat-card"><div class="stat-label">Groupes sollicités</div><div class="stat-value">${worked}</div><div class="stat-foot">Cette semaine</div></div><div class="stat-card"><div class="stat-label">Groupes cliquables</div><div class="stat-value">${MUSCLE_VIEW_GROUPS.length}</div><div class="stat-foot">Sur le modèle 3D</div></div></div>
     <div class="muscle-legend"><span><i class="legend-dot rest"></i>Repos</span><span><i class="legend-dot light"></i>Léger</span><span><i class="legend-dot moderate"></i>Modéré</span><span><i class="legend-dot high"></i>Élevé</span></div>
     <section class="muscle-model-card ink-card">
-      <div class="muscle-model-head"><div><strong>${db.anatomyPreference?.model==='female'?'Femme':'Homme'} · 3D</strong><small>IRONLOG · V40</small></div>
+      <div class="muscle-model-head"><div><strong>${db.anatomyPreference?.model==='female'?'Femme':'Homme'} · 3D</strong><small>IRONLOG · V45</small></div>
         <div class="ink-controls"><button class="muscle-reset" id="muscleReset" type="button" aria-label="Recentrer la vue" title="Recentrer">↺</button></div>
       </div>
       <div id="muscleViewer" class="muscle-viewer" aria-label="Carte musculaire interactive à 360 degrés"><div class="muscle-viewer-loading">Chargement du modèle…</div></div>
@@ -1101,9 +1112,28 @@ function newCircuit(){return {id:crypto.randomUUID?.()||String(Date.now()),round
 function circuitPanel(){
  return `<div class="card"><label class="form-label">Mode d’entraînement</label><div class="field-row"><button class="btn ${circuitMode()?'btn-secondary':'btn-primary'}" data-action="mode-normal">Normal</button><button class="btn ${circuitMode()?'btn-primary':'btn-secondary'}" data-action="mode-circuit">Circuit</button></div></div>`;
 }
+function circuitWeight(item) {
+  return Number(String(item.sets[0]?.weight ?? '').trim().replace(',','.'));
+}
+function circuitExercise(x,i) {
+  const set=x.sets[0]||{}, weighted=Boolean(circuitWeight(x)) || x.showWeight;
+  return `<div class="builder-exercise il-move">
+    <div class="builder-head ex-header"><strong>${esc(x.name)}</strong>
+      <div class="il-order">
+        <button class="btn btn-secondary" aria-label="Monter" data-action="circuit-up" data-exercise-index="${i}">↑</button>
+        <button class="btn btn-secondary" aria-label="Descendre" data-action="circuit-down" data-exercise-index="${i}">↓</button>
+        <button class="btn btn-danger" aria-label="Retirer" data-action="remove-exercise" data-exercise-index="${i}">×</button>
+      </div>${muscleThumbnail(x.muscle)}
+    </div>
+    <div class="field-row">
+      <label>Répétitions par tour<input class="field" type="number" inputmode="numeric" min="1" placeholder="Reps" aria-label="Répétitions par tour" data-set-input="reps" data-exercise-index="${i}" data-set-index="0" value="${esc(set.reps??'')}"></label>
+      ${weighted?`<label>Lest (kg)<input class="field" type="text" inputmode="decimal" maxlength="7" placeholder="Facultatif" aria-label="Lest en kg" data-set-input="weight" data-exercise-index="${i}" data-set-index="0" value="${esc(set.weight||'')}"></label>`:`<button class="btn btn-quiet" data-action="circuit-weight" data-exercise-index="${i}">＋ Lest</button>`}
+    </div>
+  </div>`;
+}
 function circuitHTML(c){
  const items=draft.exercises.map((x,i)=>({x,i})).filter(({x})=>x.circuitId===c.id);
- return `<div class="card" style="margin-bottom:12px"><div class="builder-head"><strong>Circuit ${draft.circuits.indexOf(c)+1}</strong><button class="btn btn-danger btn-small" data-action="circuit-delete" data-id="${esc(c.id)}">Retirer</button></div><div class="field-row"><div><label class="form-label">Nombre de tours</label><input class="field" type="number" min="1" max="30" data-circuit-field="rounds" data-id="${esc(c.id)}" value="${c.rounds}"></div><div><label class="form-label">Repos entre tours (s)</label><input class="field" type="number" min="0" max="3600" data-circuit-field="restRound" data-id="${esc(c.id)}" value="${c.restRound}"></div></div>${items.map(({x,i})=>`<div class="builder-exercise"><div class="builder-head"><strong>${esc(x.name)}</strong><div><button class="btn btn-secondary btn-small" data-action="circuit-up" data-exercise-index="${i}">↑</button><button class="btn btn-secondary btn-small" data-action="circuit-down" data-exercise-index="${i}">↓</button><button class="btn btn-danger btn-small" data-action="remove-exercise" data-exercise-index="${i}">×</button></div></div><div class="field-row" style="align-items:center;margin:8px 0"><span>Répétitions par tour</span><input class="field" type="number" min="1" placeholder="Reps" aria-label="Répétitions par tour" data-set-input="reps" data-exercise-index="${i}" data-set-index="0" value="${esc(x.sets[0]?.reps??'')}"></div></div>`).join('')}<div class="add-exercise-row"><select class="field" id="picker-${esc(c.id)}">${exerciseOptions('Street workout')}</select><button class="btn btn-secondary" data-action="circuit-add-exercise" data-id="${esc(c.id)}">Ajouter</button></div></div>`;
+ return `<div class="card" style="margin-bottom:12px"><div class="builder-head"><strong>Circuit ${draft.circuits.indexOf(c)+1}</strong><button class="btn btn-danger btn-small" data-action="circuit-delete" data-id="${esc(c.id)}">Retirer</button></div><div class="field-row"><div><label class="form-label">Nombre de tours</label><input class="field" type="number" min="1" max="30" data-circuit-field="rounds" data-id="${esc(c.id)}" value="${c.rounds}"></div><div><label class="form-label">Repos entre tours (s)</label><input class="field" type="number" min="0" max="3600" data-circuit-field="restRound" data-id="${esc(c.id)}" value="${c.restRound}"></div></div>${items.map(({x,i})=>circuitExercise(x,i)).join('')}<div class="add-exercise-row"><select class="field" id="picker-${esc(c.id)}">${exerciseOptions('Street workout')}</select><button class="btn btn-secondary" data-action="circuit-add-exercise" data-id="${esc(c.id)}">Ajouter</button></div></div>`;
 }
 function changeDraftCategory(category) {
   if (!draft || !CALENDAR_LIFT_TYPES.has(category)) return;
@@ -1129,7 +1159,7 @@ function renderBuilder() {
 }
 function builderExerciseHTML(item, index) {
   const sets = item.sets.map((set, setIndex) => `<div class="set-row"><span class="set-number">${setIndex+1}</span><input aria-label="Charge en kg" type="number" min="0" step="0.5" placeholder="kg" value="${esc(set.weight)}" data-set-input="weight" data-exercise-index="${index}" data-set-index="${setIndex}"><input aria-label="Répétitions" type="number" min="0" step="1" placeholder="reps" value="${esc(set.reps)}" data-set-input="reps" data-exercise-index="${index}" data-set-index="${setIndex}"><button class="remove-set" data-action="remove-set" data-exercise-index="${index}" data-set-index="${setIndex}" aria-label="Supprimer la série">×</button></div>`).join('');
-  return `<div class="builder-exercise"><div class="builder-head"><div><strong>${esc(item.name)}</strong><div class="muted" style="font-size:9px;margin-top:3px">${esc(item.muscle)} · ${esc(item.category)}</div></div><button class="btn btn-danger btn-small" data-action="remove-exercise" data-exercise-index="${index}">Retirer</button></div><div class="set-head"><span>Série</span><span>Charge / lest (kg)</span><span>Répétitions</span><span></span></div>${sets}<button class="section-link" data-action="add-set" data-exercise-index="${index}">＋ Ajouter une série</button></div>`;
+  return `<div class="builder-exercise"><div class="builder-head ex-header"><div><strong>${esc(item.name)}</strong><div class="muted" style="font-size:9px;margin-top:3px">${esc(item.muscle)} · ${esc(item.category)}</div></div><button class="btn btn-danger btn-small" data-action="remove-exercise" data-exercise-index="${index}">Retirer</button>${muscleThumbnail(item.muscle)}</div><div class="set-head"><span>Série</span><span>Charge / lest (kg)</span><span>Répétitions</span><span></span></div>${sets}<button class="section-link" data-action="add-set" data-exercise-index="${index}">＋ Ajouter une série</button></div>`;
 }
 function addExerciseToDraft(id) {
   const exercise = allExercises().find((item) => item.id === id);
@@ -1146,8 +1176,9 @@ function saveSession() {
   const cleanName = (draft.name || '').trim();
   if (!cleanName) { showToast('Ajoute un nom à ta séance.'); return; }
   if (!draft.date) { showToast('Choisis une date.'); return; }
-  if(circuitMode() && draft.exercises.some(x=>!(Number(x.sets[0]?.reps)>0))){showToast('Renseigne les répétitions de chaque exercice.');return;}
-  const exercises = draft.exercises.map(item=>({...item,sets:circuitMode()?Array.from({length:draft.circuits.find(c=>c.id===item.circuitId)?.rounds||1},(_,j)=>({weight:0,reps:Math.floor(Number(item.sets[0].reps)),round:j+1})):item.sets.map(set=>({weight:Math.max(0,Number(set.weight)||0),reps:Math.max(0,Math.floor(Number(set.reps)||0))})).filter(set=>set.reps>0)})).filter(item=>item.sets.length);
+  if(circuitMode() && draft.exercises.some(x=>!Number.isFinite(circuitWeight(x)) || circuitWeight(x)<0)){showToast('Vérifie le lest ou laisse le champ vide.');return;}
+  if(circuitMode() && draft.exercises.some(x=>!Number.isInteger(Number(x.sets[0]?.reps)) || !(Number(x.sets[0]?.reps)>0))){showToast('Renseigne les répétitions de chaque exercice.');return;}
+  const exercises = draft.exercises.map(item=>({...item,sets:circuitMode()?Array.from({length:draft.circuits.find(c=>c.id===item.circuitId)?.rounds||1},(_,j)=>({weight:circuitWeight(item),reps:Math.floor(Number(item.sets[0].reps)),round:j+1})):item.sets.map(set=>({weight:Math.max(0,Number(set.weight)||0),reps:Math.max(0,Math.floor(Number(set.reps)||0))})).filter(set=>set.reps>0)})).filter(item=>item.sets.length);
   if (!exercises.length) { showToast('Ajoute au moins un exercice avec une série complétée.'); return; }
   const previous = db.sessions.find((item) => item.id === draft.id);
   const session = { id: draft.id, name: cleanName, date: draft.date, category: draft.category, notes: (draft.notes || '').trim(), exercises, ...(circuitMode()?{mode:"circuit",circuitVersion:2,circuits:draft.circuits,circuitPlan:structuredClone(draft.exercises)}:{}), ...(draft.calendarEventId ? {calendarEventId:draft.calendarEventId} : {}), completed: false, createdAt: previous?.createdAt || new Date().toISOString(), updatedAt: new Date().toISOString() };
@@ -1162,6 +1193,7 @@ function saveSession() {
   showToast('Séance enregistrée en brouillon. Valide-la pour actualiser les statistiques.');
 }
 function openModal(title, body, actions = '') {
+  document.querySelector('.toast')?.remove();
   modalRoot.innerHTML = `<div class="modal-backdrop" data-action="backdrop-close"><section class="modal" role="dialog" aria-modal="true" aria-label="${String(title).replace(/"/g, '&quot;')}"><div class="modal-top"><h2>${title}</h2><button type="button" class="modal-close" data-action="close-modal" aria-label="Fermer la fenêtre">×</button></div>${body}${actions ? `<div class="modal-actions" style="display:flex;gap:8px;margin-top:16px">${actions}</div>` : ''}</section></div>`;
   // Do not stop click propagation here: the app uses one delegated document
   // click handler for modal buttons (close, delete, add to session, etc.).
@@ -1179,7 +1211,7 @@ function openExerciseDetail(id) {
   const record = exerciseBest(id);
   const history = getValidatedSessions().flatMap((session) => session.exercises.filter((item) => item.exerciseId === id).map((item) => ({ session, item }))).sort((a,b) => b.session.date.localeCompare(a.session.date)).slice(0, 6);
   const secondary = exercise.secondary?.length ? exercise.secondary.join(', ') : 'Aucun renseigné';
-  const body = `<span class="pill">${esc(exercise.category)}</span><p style="margin:11px 0 4px">${esc(exercise.type || 'Non précisé')} · ${esc(exercise.equipment || 'Matériel non précisé')}</p><div class="detail-stat-grid"><div class="detail-stat"><span>Muscle principal</span><strong style="font-size:14px">${esc(exercise.muscle)}</strong></div><div class="detail-stat"><span>Record enregistré</span><strong>${record ? `${record.weight} kg` : '—'}</strong></div></div><p><strong style="color:var(--text)">Muscles secondaires :</strong> ${esc(secondary)}</p><div class="section-head"><h3>Progression</h3></div>${exerciseProgressChart(id)}<div class="section-head"><h3>Historique récent</h3></div>${history.length ? history.map(({session,item}) => `<div class="record-row"><div><strong>${formatDate(session.date,{day:'numeric',month:'short',year:'numeric'})}</strong><small>${item.sets.length} série${item.sets.length>1?'s':''}</small></div><div class="record-value" style="font-size:13px">${Math.max(...item.sets.map(s=>s.weight))} kg</div></div>`).join('') : `<p class="muted">Aucune performance enregistrée pour cet exercice.</p>`}`;
+  const body = `<div class="ex-focus"><div><span class="pill">${esc(exercise.category)}</span><p style="margin:11px 0 4px">${esc(exercise.type || 'Non précisé')} · ${esc(exercise.equipment || 'Matériel non précisé')}</p></div>${muscleThumbnail(exercise.muscle)}</div><div class="detail-stat-grid"><div class="detail-stat"><span>Muscle principal</span><strong style="font-size:14px">${esc(exercise.muscle)}</strong></div><div class="detail-stat"><span>Record enregistré</span><strong>${record ? `${record.weight} kg` : '—'}</strong></div></div><p><strong style="color:var(--text)">Muscles secondaires :</strong> ${esc(secondary)}</p><div class="section-head"><h3>Progression</h3></div>${exerciseProgressChart(id)}<div class="section-head"><h3>Historique récent</h3></div>${history.length ? history.map(({session,item}) => `<div class="record-row"><div><strong>${formatDate(session.date,{day:'numeric',month:'short',year:'numeric'})}</strong><small>${item.sets.length} série${item.sets.length>1?'s':''}</small></div><div class="record-value" style="font-size:13px">${Math.max(...item.sets.map(s=>s.weight))} kg</div></div>`).join('') : `<p class="muted">Aucune performance enregistrée pour cet exercice.</p>`}`;
   let actions = `<button class="btn btn-primary" data-action="use-exercise" data-id="${esc(id)}">Ajouter à une séance</button>`;
   if (db.customExercises.some((item) => item.id === id)) actions += `<button class="btn btn-danger" data-action="delete-custom-exercise" data-id="${esc(id)}">Supprimer</button>`;
   openModal(esc(exercise.name), body, actions);
@@ -1197,7 +1229,7 @@ function validateSession(id) {
   if (!session) return;
   if(session.mode==='circuit' && session.circuitVersion===2){
     const counts={};for(const c of session.circuits){const v=prompt('Tours réalisés — Circuit '+(session.circuits.indexOf(c)+1)+' (sur '+c.rounds+')',String(c.rounds));if(v===null)return;const n=Number(v);if(!Number.isInteger(n)||n<0||n>c.rounds){showToast('Nombre de tours invalide.');return;}counts[c.id]=n;}
-    const items=session.circuitPlan.map(x=>({...x,sets:Array.from({length:counts[x.circuitId]||0},(_,j)=>({weight:0,reps:Math.floor(Number(x.sets[0].reps)),round:j+1}))})).filter(x=>x.sets.length);if(!items.length){showToast('Aucun tour réalisé.');return;}session.exercises=items;
+    const items=session.circuitPlan.map(x=>({...x,sets:Array.from({length:counts[x.circuitId]||0},(_,j)=>({weight:circuitWeight(x),reps:Math.floor(Number(x.sets[0].reps)),round:j+1}))})).filter(x=>x.sets.length);if(!items.length){showToast('Aucun tour réalisé.');return;}session.exercises=items;
   }
   session.completed = true; session.completedAt = new Date().toISOString(); session.updatedAt = new Date().toISOString();
   saveDB(); closeModal(); render(); showToast('Séance validée : muscles et records actualisés.');
@@ -1208,7 +1240,7 @@ function circuitDetailHTML(session) {
     const rounds=Math.max(0,...items.map(x=>x.sets.length));
     const seconds=Math.max(0,Number(c.restRound)||0);
     const rest=[Math.floor(seconds/60)?Math.floor(seconds/60)+' min':'',seconds%60?seconds%60+' s':''].filter(Boolean).join(' ');
-    return `<div style="margin:12px 0"><strong>Circuit ${ci+1} · ${rounds} tour${rounds!==1?'s':''}</strong>${Array.from({length:rounds},(_,i)=>`<div class="card" style="margin:8px 0;padding:12px"><strong style="color:#ef5555">TOUR ${i+1}</strong>${items.map(x=>{const set=x.sets.find(z=>z.round===i+1)||(!x.sets.some(z=>z.round!=null)?x.sets[i]:null);return set?`<div class="record-row" style="padding:7px 0"><span>${esc(x.name)}</span><strong>${set.seconds?esc(set.seconds)+' s':esc(set.reps)+' reps'}</strong></div>`:'';}).join('')}</div>${i<rounds-1&&seconds?`<div class="muted" style="text-align:center;padding:5px">Repos : ${rest}</div>`:''}`).join('')}</div>`;
+    return `<div style="margin:12px 0"><strong>Circuit ${ci+1} · ${rounds} tour${rounds!==1?'s':''}</strong>${Array.from({length:rounds},(_,i)=>`<div class="card" style="margin:8px 0;padding:12px"><strong style="color:#ef5555">TOUR ${i+1}</strong>${items.map(x=>{const set=x.sets.find(z=>z.round===i+1)||(!x.sets.some(z=>z.round!=null)?x.sets[i]:null);return set?`<div class="record-row il-round"><span>${esc(x.name)}</span><strong>${set.seconds?esc(set.seconds)+' s':esc(set.reps)+' reps'}${Number(set.weight)>0?' · +'+numFR(set.weight)+' kg':''}</strong>${muscleThumbnail(x.muscle)}</div>`:'';}).join('')}</div>${i<rounds-1&&seconds?`<div class="muted" style="text-align:center;padding:5px">Repos : ${rest}</div>`:''}`).join('')}</div>`;
   }).join('');
 }
 function openSessionDetail(id) {
@@ -1217,7 +1249,7 @@ function openSessionDetail(id) {
   const validated = isValidatedSession(session);
   const circuitDetail=session.mode==='circuit' && Array.isArray(session.circuits) && session.exercises.every(x=>session.circuits.some(c=>c.id===x.circuitId));
   const body = `<span class="pill">${esc(session.category)} · ${validated ? 'VALIDÉE' : 'BROUILLON'}</span><p>${formatDate(session.date,{weekday:'long',day:'numeric',month:'long',year:'numeric'})} · ${session.exercises.length} exercice${session.exercises.length>1?'s':''} · ${circuitDetail?session.circuits.reduce((n,c)=>n+Math.max(0,...session.exercises.filter(x=>x.circuitId===c.id).map(x=>x.sets.length)),0)+' tours':sessionSetCount(session)+' séries'}</p>
-    ${circuitDetail?circuitDetailHTML(session):session.exercises.map((item) => `<div class="card" style="margin:9px 0;padding:12px"><strong style="font-size:12px">${esc(item.name)}</strong><div class="muted" style="font-size:10px;margin:4px 0 8px">${esc(item.muscle)}</div>${item.sets.map((set,index) => `<div class="record-row" style="padding:7px 0"><small>Série ${index+1}</small><strong>${set.seconds?`${set.seconds} s`: `${set.weight} kg × ${set.reps}`}</strong></div>`).join('')}</div>`).join('')}
+    ${circuitDetail?circuitDetailHTML(session):session.exercises.map((item) => `<div class="card" style="margin:9px 0;padding:12px"><div class="ex-focus"><div><strong style="font-size:12px">${esc(item.name)}</strong><div class="muted" style="font-size:10px;margin:4px 0 8px">${esc(item.muscle)}</div></div>${muscleThumbnail(item.muscle)}</div>${item.sets.map((set,index) => `<div class="record-row" style="padding:7px 0"><small>Série ${index+1}</small><strong>${set.seconds?`${set.seconds} s`: `${set.weight} kg × ${set.reps}`}</strong></div>`).join('')}</div>`).join('')}
     ${session.notes ? `<p><strong style="color:var(--text)">Notes :</strong> ${esc(session.notes)}</p>` : ''}
     <p class="muted" style="font-size:10px">${validated ? 'Cette séance est prise en compte dans tes statistiques.' : 'Cette séance ne compte pas encore dans les statistiques ni les records.'}</p>`;
   const validateAction = validated ? '' : `<button class="btn btn-primary" data-action="validate-session" data-id="${esc(id)}">Valider la séance ✓</button>`;
@@ -1321,10 +1353,14 @@ function importData(file) {
     try {
       const parsed = JSON.parse(String(reader.result));
       const imported = parsed.data || parsed;
-      if (!Array.isArray(imported.sessions) || !Array.isArray(imported.customExercises) || ('calendarEvents' in imported&&!Array.isArray(imported.calendarEvents))) throw new Error('Format non reconnu');
+      if (!Array.isArray(imported.sessions) || !Array.isArray(imported.customExercises) || ('calendarEvents' in imported&&!Array.isArray(imported.calendarEvents)) || ('nutrition' in imported && !validJournal(imported.nutrition))) throw new Error('Format non reconnu');
       if (!confirm('Importer cette sauvegarde et remplacer les données de cet appareil ? Si le compte est synchronisé, les modifications seront aussi envoyées au cloud.')) return;
-      db = { sessions: imported.sessions, customExercises: imported.customExercises, calendarEvents: Array.isArray(imported.calendarEvents)?imported.calendarEvents:[], createdAt: imported.createdAt || new Date().toISOString(), ...(Array.isArray(imported.syncConflicts) ? {syncConflicts:imported.syncConflicts} : {}) };
-      saveDB(); closeModal(); render(); showToast('Sauvegarde restaurée.');
+      const previous=db;
+      db = { sessions: imported.sessions, customExercises: imported.customExercises,
+        nutrition: imported.nutrition ?? previous.nutrition,
+        anatomyPreference: imported.anatomyPreference ?? previous.anatomyPreference, calendarEvents: Array.isArray(imported.calendarEvents)?imported.calendarEvents:[], createdAt: imported.createdAt || new Date().toISOString(), ...(Array.isArray(imported.syncConflicts) ? {syncConflicts:imported.syncConflicts} : {}) };
+      if (!saveDB()) { db=previous; return; }
+      nutrition.reset(); closeModal(); render(); showToast('Sauvegarde restaurée.');
     } catch (error) { showToast('Fichier invalide ou non reconnu.'); }
   };
   reader.readAsText(file);
@@ -1382,7 +1418,9 @@ document.addEventListener('click', (event) => {
   else if (action === 'anatomy-choice' && ['male','female'].includes(id)) {
     if(cloud.blocked){showToast('Compte différent : modification non enregistrée.');return;}
     db.anatomyPreference={model:id,updatedAt:new Date().toISOString()};
-    saveDB(); if(currentView==='muscles') render();
+    saveDB();
+    if(currentView==='muscles'||currentView==='exercices') render();
+    if(currentView==='builder' && draft){readDraftFromDOM(); renderBuilder();}
     if(document.getElementById('cloudPanel')) openSettings(); else closeModal();
   }
   else if (action==='mode-circuit'||action==='mode-normal'){
@@ -1394,6 +1432,13 @@ document.addEventListener('click', (event) => {
   else if(action==='circuit-add'){readDraftFromDOM();draft.circuits.push(newCircuit());renderBuilder();}
   else if(action==='circuit-delete'){readDraftFromDOM();if(!confirm('Retirer ce circuit ?'))return;draft.circuits=draft.circuits.filter(c=>c.id!==id);draft.exercises=draft.exercises.filter(x=>x.circuitId!==id);renderBuilder();}
   else if(action==='circuit-add-exercise'){readDraftFromDOM();const c=draft.circuits.find(c=>c.id===id);const ex=allExercises().find(x=>x.id===document.getElementById('picker-'+id)?.value&&x.category==='Street workout');if(!c||!ex)return;draft.exercises.push({exerciseId:ex.id,name:ex.name,category:ex.category,muscle:ex.muscle,secondary:[...(ex.secondary||[])],circuitId:id,sets:[{weight:0,reps:''}]});renderBuilder();}
+  else if(action==='circuit-weight'){
+    readDraftFromDOM();
+    const i=Number(control.dataset.exerciseIndex);
+    draft.exercises[i].showWeight=true;
+    renderBuilder();
+    document.querySelector(`[data-set-input="weight"][data-exercise-index="${i}"]`)?.focus();
+  }
   else if(action==='circuit-up'||action==='circuit-down'){readDraftFromDOM();const i=+control.dataset.exerciseIndex;const x=draft.exercises[i];const indices=draft.exercises.map((e,j)=>e.circuitId===x.circuitId?j:-1).filter(j=>j>=0);const j=indices[indices.indexOf(i)+(action==='circuit-up'?-1:1)];if(j!==undefined)[draft.exercises[i],draft.exercises[j]]=[draft.exercises[j],draft.exercises[i]];renderBuilder();}
   else if (action === 'builder-add') {
     readDraftFromDOM(); const picker = document.getElementById('exercisePicker');
@@ -1422,7 +1467,7 @@ document.addEventListener('click', (event) => {
   else if (action === 'export-data') { exportData(); }
   else if (action === 'import-data') { document.getElementById('importFile').click(); }
   else if (action === 'reset-data') {
-    if (confirm('Effacer toutes les séances, le calendrier et les exercices personnalisés ? Si cet appareil est lié au cloud, les suppressions seront synchronisées. Exporte une sauvegarde avant de continuer.')) { db = emptyDB(); saveDB(); closeModal(); render(); showToast('Données effacées.'); }
+    if (confirm('Effacer les séances, le calendrier, le journal nutrition et les exercices personnalisés ? Si cet appareil est lié au cloud, les suppressions seront synchronisées. Exporte une sauvegarde avant de continuer.')) { db = emptyDB(); saveDB(); closeModal(); render(); showToast('Données effacées.'); }
   }
 });
 
@@ -1483,6 +1528,18 @@ const cloud = createCloudSync({
   onAccount: () => { spotify.ownerChanged(); if (document.getElementById('cloudPanel')) openSettings(); },
   onNotice: showToast
 });
+const nutrition = createNutrition({
+  getEntries: () => db.nutrition ?? [],
+  today:todayISO, localISO, formatDate, esc, openModal, closeModal, notify:showToast,
+  persist(next) {
+    if (cloud.blocked) { showToast('Reconnecte-toi au compte d’origine pour modifier le journal.'); return false; }
+    const previous=db.nutrition;
+    db.nutrition=next;
+    if (saveDB()) return true;
+    db.nutrition=previous;
+    return false;
+  }
+});
 const spotify = createSpotifyPanel({getOwner:()=>cloud.user?.id||null,notify:showToast});
 refreshCloudStatus(cloud.state);
 cloud.init().then(async()=>{if(cloud.user&&!cloud.blocked) await cloud.sync(); promptAnatomy();});
@@ -1496,7 +1553,9 @@ window.addEventListener('storage', (event) => {
 
 
 if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
-  window.addEventListener('load', () => navigator.serviceWorker.register('./service-worker.js', {updateViaCache:'none'}).catch((error) => console.warn('Service worker non enregistré :', error)));
+  const registerOffline=()=>navigator.serviceWorker.register('./service-worker.js', {updateViaCache:'none'}).catch((error) => console.warn('Service worker non enregistré :', error));
+  if (document.readyState==='complete') registerOffline();
+  else window.addEventListener('load', registerOffline, {once:true});
 }
 
 render();

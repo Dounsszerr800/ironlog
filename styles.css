@@ -791,3 +791,116 @@ body.iron-picker-open {overflow:hidden;overscroll-behavior:none}
 }
 .ink-card .muscle-model-head {padding-bottom:8px}
 .ink-card .muscle-viewer-foot {padding-top:6px}
+
+/* V45 · Journal quotidien */
+.nj-card {padding:8px 15px 0;background:linear-gradient(112deg,#1d171a 0%,#161619 52%,#14161a);border-color:#393139;overflow:hidden}
+.nj-card button:not(.btn), .nj-row, .nj-recent button,.nj-presets button {font:inherit;font-size:12px;font-weight:650;line-height:1.25;color:inherit;min-height:44px;display:inline-flex;align-items:center;justify-content:center;gap:6px;border:0;background:transparent;padding:0;touch-action:manipulation}
+.nj-card button:disabled {opacity:.25;cursor:default}
+.nj-icon {flex:none;display:block}
+.nj-flame,.nj-meal {color:#ff6876}
+.nj-protein {color:#ffb773}
+.nj-drop {color:#6bc7fa}
+.nj-head,.nj-foot,.nj-date,.nj-water {display:flex;align-items:center}
+.nj-head,.nj-foot {justify-content:space-between}
+.nj-head h2 {font-size:17px;font-weight:760}
+.nj-date {margin-right:-10px;color:#dedbe1}
+.nj-date button {min-width:40px}
+.nj-date button[data-nj="dates"] {min-width:82px;color:#fff}
+.nj-date button:not(.btn):not([disabled]):hover,.nj-foot button:not(.btn):hover {color:#ff95a0}
+.nj-totals {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));align-items:start;padding:9px 0 17px;text-align:center;font-variant-numeric:tabular-nums}
+.nj-totals>div {min-width:0}
+.nj-totals>div+div {border-left:1px solid #363338}
+.nj-totals span {display:flex;align-items:center;justify-content:center;gap:5px;font-weight:600;font-size:12px;color:#d4d0d6}
+.nj-totals strong {display:block;font-size:clamp(21px,6.1vw,27px);line-height:1.16;font-weight:770;letter-spacing:-.04em;margin-top:6px;overflow-wrap:anywhere}
+.nj-totals strong.nj-small {font-size:19px}
+.nj-totals small {display:inline-block;font-size:12px;color:#b8b4bf;font-weight:550;letter-spacing:0}
+.nj-actions {display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.14fr);gap:10px}
+.nj-actions .btn {padding:0 6px;gap:6px}
+.nj-water {background:#202630;border:1px solid #344354;border-radius:12px;min-width:0;color:#d4eeff;overflow:hidden}
+.nj-water button:not(.btn):first-child {flex:1;font-size:13px;font-weight:750;white-space:nowrap;gap:4px}
+.nj-water button:not(.btn):last-child {width:44px;border-left:1px solid #344354}
+.nj-water button:not(.btn):hover,.nj-water button:not(.btn):active {background:#273747}
+.nj-foot {margin-top:11px;border-top:1px solid #302d34;color:#ccc9d0}
+.nj-foot button:not(.btn) {gap:7px;min-height:46px}
+.nj-foot .nj-icon {width:15px;height:15px}
+.nj-foot button[aria-expanded=true] .nj-down {transform:rotate(180deg)}
+.nj-foot span {color:#ffd4d9;background:#44222b;font-size:11px;border-radius:7px;padding:2px 6px}
+.nj-card .nj-row:not(.btn),.nj-row {justify-content:flex-start;gap:12px;border-top:1px solid #353138;width:100%;text-align:left;padding:13px 0}
+.nj-row span {min-width:0;flex:1;overflow-wrap:anywhere}
+.nj-row b {font-size:14px;display:block;font-weight:670}
+.nj-row small {display:block;color:#b8b5c0;margin-top:4px;font-size:12px;line-height:1.45;font-weight:500}
+.nj-row .nj-edit {width:16px;color:#c1bec7}
+.nj-card .nj-row:hover b,.nj-row:hover b {color:#ff909c}
+#njLog p {font-size:13px;margin:2px 0 15px}
+.nj-dates {display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;margin-bottom:10px}
+#njDays {margin:14px 0 0}
+#njMore[hidden],.nj-form [hidden] {display:none}
+.nj-form {display:grid;gap:14px;min-width:0;grid-template-columns:minmax(0,1fr)}
+.nj-form .nj-sub {margin:-11px 0 0;color:#bbb5c2}
+.nj-sub::first-letter,.nj-row b::first-letter {text-transform:uppercase}
+.nj-form>label,.nj-pair label,.nj-basis {display:flex;flex-direction:column;gap:6px;color:#d8d5dc;font-size:12px;font-weight:670;min-width:0}
+.nj-form .field,.nj-dates .field {font-size:16px;margin:0;font-weight:500}
+.nj-pair,.nj-presets,.nj-segments {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.nj-segments {grid-template-columns:repeat(3,minmax(0,1fr));border-radius:13px;padding:3px;background:#0d0d10;gap:3px;border:1px solid #343138}
+.nj-segments label {position:relative;cursor:pointer;min-width:0}
+.nj-segments input {position:absolute;width:100%;height:100%;margin:0;opacity:0;cursor:pointer}
+.nj-segments span {display:grid;place-items:center;min-height:40px;font-size:13px;font-weight:650;color:#c5c1ca;border-radius:10px;border:1px solid transparent}
+.nj-segments input:checked+span {background:#3a1c24;border-color:#a5364b;color:#ffb4bc}
+.nj-segments input:focus-visible+span {outline:2px solid #ff8190}
+.nj-form p.nj-hint {margin:-8px 0 0;line-height:1.4;font-size:12px}
+.nj-preview {border:1px solid #3c3740;border-radius:12px;background:#211e24;padding:12px 9px;min-height:46px;display:grid;place-items:center;font-size:14px;font-weight:680;line-height:1.4;text-align:center;color:#f8e6e9;font-variant-numeric:tabular-nums}
+.nj-error {margin:0;color:#ff99a5}
+.nj-presets {grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+.nj-presets button {background:#202630;color:#d4eeff;border-radius:11px;border:1px solid #344354}
+.nj-recent {display:flex;gap:6px;align-items:center;overflow-x:auto;scrollbar-width:thin;margin:-6px 0 -3px;padding-bottom:2px;touch-action:pan-x pan-y}
+.nj-recent span {font-size:11px;color:#c4c0c8}
+.nj-recent button {padding:0 10px;display:block;flex:none;white-space:nowrap;max-width:85%;overflow:hidden;text-overflow:ellipsis;border-radius:11px;min-height:40px;background:#29242a;border:1px solid #4d3641;color:#ffd2d8}
+.nj-presets button:hover,.nj-recent button:hover {border-color:#ee6674}
+.modal:has(.nj-form) {touch-action:pan-y pan-x}
+@media(min-width:600px){
+  .nj-card {padding:10px 18px 0}
+  .nj-totals {padding:11px 0 20px}
+  .nj-totals span {font-size:13px}
+  .nj-actions {grid-template-columns:1fr 1fr}
+}
+@media(max-width:379px) {
+  .nj-card {padding:6px 10px 0}
+  .nj-totals span {font-size:11px;gap:3px}
+  .nj-totals .nj-icon {width:15px}
+  .nj-totals strong {font-size:20px}
+  .nj-totals strong.nj-small {font-size:16px}
+  .nj-totals small {font-size:11px}
+  .nj-water button:not(.btn):first-child {font-size:12px;gap:2px}
+  .nj-water button:not(.btn):last-child {width:40px}
+  .nj-actions {gap:6px}
+  .nj-date button {min-width:38px}
+  .nj-form {gap:12px}
+  .nj-form .nj-sub {margin-top:-7px}
+}
+.toast {pointer-events:none}
+
+/* V45 · Aperçus des groupes principaux */
+.muscle-thumb {display:inline-block;width:32px;height:64px;flex:none;background-image:url('./muscles-v45.webp');background-repeat:no-repeat;background-size:600% 400%;pointer-events:none}
+#exerciseList .exercise-card {padding-block:9px}
+#exerciseList .exercise-chevron {font-size:19px}
+.ex-header>:first-child,.il-round>span:first-child {flex:1;min-width:0;overflow-wrap:anywhere}
+.ex-header .muscle-thumb {width:27px;height:54px}
+.ex-focus {display:flex;align-items:center;justify-content:space-between;gap:12px}
+.ex-focus>div {min-width:0;overflow-wrap:anywhere}
+.ex-focus .muscle-thumb {width:42px;height:84px}
+.card .ex-focus .muscle-thumb {width:25px;height:50px}
+.il-round {font-size:13px;font-weight:600;padding:5px 0;gap:8px}
+.il-round strong {font-size:12px;max-width:45%;text-align:right}
+.il-round .muscle-thumb {width:21px;height:42px}
+.il-order {display:flex;gap:4px;flex:none}
+.il-order .btn {padding:0;width:38px;min-height:42px;border-radius:10px;font-size:17px}
+.il-move .field-row {align-items:end;margin-top:8px}
+.il-move label {display:grid;grid-template-columns:minmax(0,1fr);gap:7px;font-size:12px;font-weight:650;color:#d9d5db}
+.il-move .field-row .btn {min-height:48px}
+@media(max-width:379px) {
+  .il-move .ex-header {display:grid;grid-template-columns:1fr auto}
+  .il-move .muscle-thumb {grid-column:2;grid-row:1/3;width:30px;height:60px}
+  .il-order .btn {width:44px}
+  .il-move .field-row label {font-size:11px}
+  #exerciseList .exercise-card {gap:8px}
+}

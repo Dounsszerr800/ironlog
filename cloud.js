@@ -1,10 +1,11 @@
+import { validJournal } from './nutrition.js?v=45';
 // IRONLOG V19 — personal cloud sync, using authenticated Supabase RLS.
 const URL = 'https://fuydbcamgfaawiukleen.supabase.co';
 const KEY = 'sb_publishable_o-KXhnpurGOrPVKa9DIORA_BIF6WfNb';
 const SDK = 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2';
 const META_KEY = 'ironlog-cloud-v19';
 const clone = value => JSON.parse(JSON.stringify(value));
-const empty = () => ({ sessions: [], customExercises: [], calendarEvents: [] });
+const empty = () => ({ sessions: [], customExercises: [], calendarEvents: [], nutrition: [] });
 
 // JSONB may reorder object keys, so compare canonical JSON, not insertion order.
 export function canonical(value) {
@@ -50,6 +51,7 @@ function mergeList(key, base, local, remote, conflicts) {
 export function normalizeRemote(value) {
   if (value && typeof value === 'object' && !Array.isArray(value) && Object.keys(value).length === 0) return empty();
   if (!value || !Array.isArray(value.sessions) || !Array.isArray(value.customExercises)) throw new Error('Données cloud non reconnues : aucune donnée écrasée.');
+  if ('nutrition' in value && !validJournal(value.nutrition)) throw new Error('Journal cloud non reconnu. Données locales conservées.');
   if ('calendarEvents' in value && !Array.isArray(value.calendarEvents)) throw new Error('Calendrier cloud non reconnu : aucun écrasement.');
   for (const list of [value.sessions,value.customExercises,...(Array.isArray(value.calendarEvents)?[value.calendarEvents]:[])]) {
     const seen = new Set();
@@ -70,7 +72,10 @@ export function mergeDB(base, local, remote) {
   const calendarBase = base.calendarEvents || [];
   const calendarEvents = mergeList('calendarEvents', calendarBase, local.calendarEvents ?? calendarBase, remote.calendarEvents ?? calendarBase, conflicts)
     .sort((a,b)=>String(a.date).localeCompare(String(b.date))||String(a.start||'').localeCompare(String(b.start||''))||a.id.localeCompare(b.id));
-  const result = { sessions, customExercises, calendarEvents, createdAt };
+  // A pre-V45 device may omit nutrition. Only an explicit array can delete entries.
+  const baseline = base.nutrition ?? [];
+  const nutrition = mergeList('nutrition', baseline, local.nutrition ?? baseline, remote.nutrition ?? baseline, conflicts);
+  const result = { sessions, customExercises, calendarEvents, nutrition, createdAt };
   const validPreference=p=>p&&['male','female'].includes(p.model);
   const preferences=[base.anatomyPreference,remote.anatomyPreference,local.anatomyPreference].filter(validPreference).sort((a,b)=>String(b.updatedAt||'').localeCompare(String(a.updatedAt||'')));
   if(preferences.length) result.anatomyPreference=preferences[0];
@@ -126,8 +131,11 @@ export function createCloudSync({getData, applyData, onStatus, onAccount, onNoti
     onStatus?.(state);
   }
   function persistMeta(next) {
-    localStorage.setItem(META_KEY, JSON.stringify(next));
-    meta = next;
+    // The app may receive the same object as the merged result. Keep an independent
+    // baseline so editing it locally cannot also rewrite our last synced snapshot.
+    const snapshot = JSON.stringify(next);
+    localStorage.setItem(META_KEY, snapshot);
+    meta = JSON.parse(snapshot);
   }
   function bindUser(session) {
     const next = session?.user || null;
